@@ -125,6 +125,13 @@
   var form = document.getElementById("quoteForm");
   var formStatus = document.getElementById("formStatus");
 
+  document.querySelectorAll("[data-quote-service]").forEach(function (link) {
+    link.addEventListener("click", function () {
+      if (form && form.service) form.service.value = link.getAttribute("data-quote-service");
+      if (form) setTimeout(function () { form.fullName.focus({ preventScroll: true }); }, 600);
+    });
+  });
+
   var areaBtn = document.getElementById("areaCheckBtn");
   if (areaBtn && form) {
     areaBtn.addEventListener("click", function () {

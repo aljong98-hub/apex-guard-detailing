@@ -844,6 +844,35 @@ textarea:focus-visible {
   letter-spacing: 0.04em;
 }
 
+.ceramic { margin-top: var(--space-7); }
+.ceramic-head { text-align: center; max-width: 640px; margin: 0 auto var(--space-5); }
+.ceramic-head h3 { font-size: clamp(1.6rem, 3vw, 2rem); margin-bottom: var(--space-2); }
+.ceramic-head p { color: var(--text-muted-on-light); margin-bottom: 0; }
+.ceramic .price-card h3 { padding-right: 90px; }
+.ceramic-prices {
+  display: grid;
+  margin-bottom: var(--space-4);
+  border-top: 1px solid var(--navy-600);
+}
+.ceramic-prices li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--navy-600);
+  color: var(--steel-300);
+}
+.ceramic-prices strong {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  color: var(--white);
+  white-space: nowrap;
+}
+.ceramic-prices strong span { font-size: 0.9rem; font-weight: 500; color: var(--text-muted-on-light); }
+.ceramic-note { text-align: center; margin-top: var(--space-4); color: var(--text-muted-on-light); font-size: 0.95rem; }
+.ceramic-note a { color: var(--bronze-400); text-decoration: underline; }
+
 .price-essential {
   margin-top: var(--space-6);
   background: var(--navy-800);
