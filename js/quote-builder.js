@@ -127,6 +127,17 @@
       { id: "stains", inLvl2: true, name: "Heavy stains or spills", desc: "Coffee, food, kids' mess, set-in marks", price: 40, hours: 0.75 },
       { id: "trash",  name: "Trash declutter",       desc: "Lots of garbage or loose items to clear out. The car should be ready to detail when we arrive.", price: 15, hours: 0.25 }
     ],
+    /* Truck box question: only for these packages on these trucks.
+       price = extra charge for cleaning the box (0 = included in the package).
+       emptyFee = trash declutter charge if the box still has stuff in it on arrival. */
+    truckBox: {
+      services: ["signature", "ultimate"], vehicles: ["midtruck", "fulltruck"],
+      price: 0, hours: 0.5, emptyFee: 15,
+      options: [
+        { id: "yes", name: "Yes, clean my box", desc: "Please have it emptied before we arrive. If there is still stuff in it, a $15 trash declutter fee applies." },
+        { id: "no",  name: "No, leave my box", desc: "We will not touch the inside of the box or anything in it." }
+      ]
+    },
     addons: [
       { id: "polish",     name: "Machine polish paint enhancement", desc: "Removes swirls and light scratches.", price: 249, byTier: "oneStep", hours: 3, needsPaintWork: true },
       { id: "childseat",  name: "Child seat cleaning",              desc: "Vacuumed and spot-cleaned, crumbs and spills removed.", price: 29, hours: 0.5, needsInterior: true },
@@ -160,7 +171,7 @@
   var state, stepIndex, lastFocus;
 
   function reset() {
-    state = { category: null, type: null, correction: null, keep: null, service: null, vehicle: null, condition: null, problems: [], addons: [], contact: {} };
+    state = { category: null, type: null, correction: null, keep: null, service: null, vehicle: null, box: null, condition: null, problems: [], addons: [], contact: {} };
     stepIndex = 0;
   }
 
@@ -180,6 +191,10 @@
   function conds() { return state.category === "sxs" ? CFG.sxsConditions : CFG.conditions; }
 
   /* ---------- flow ---------- */
+  function asksBox() {
+    return CFG.truckBox.services.indexOf(state.service) > -1 && CFG.truckBox.vehicles.indexOf(state.vehicle) > -1;
+  }
+
   function steps() {
     var s = ["category"];
     if (state.category === "sxs") {
@@ -193,6 +208,7 @@
       if (state.correction !== "none") s.push("keep", "tier");
     } else if (!type || type.tiers.length > 1) s.push("tier");
     s.push("vehicle");
+    if (asksBox()) s.push("box");
     var sv = svc();
     var hasInterior = sv ? sv.includes.int : (!type || type.id === "full" || type.id === "interior");
     if (hasInterior) {
@@ -242,6 +258,11 @@
         total += condPrice;
       }
       hours += (cond.hoursFor && cond.hoursFor[sv.id] != null ? cond.hoursFor[sv.id] : cond.hours) || 0;
+    }
+    if (asksBox() && state.box === "yes") {
+      var bp = CFG.truckBox.price;
+      lines.push({ name: "Truck box cleaning", price: bp, label: bp ? null : "Included" });
+      total += bp; hours += CFG.truckBox.hours;
     }
     state.problems.forEach(function (id) {
       var p = byId(CFG.problems, id); if (!p) return;
@@ -342,6 +363,14 @@
       sizes().forEach(function (v) { h += optionHTML("radio", "qb-vehicle", v, state.vehicle === v.id, ""); });
       return h + "</div>";
     },
+    box: function () {
+      var h = head("Need your truck box cleaned?", "Lots of trucks carry work gear, so we only clean the box if you ask us to.");
+      h += '<div class="qb-options">';
+      CFG.truckBox.options.forEach(function (o) {
+        h += optionHTML("radio", "qb-box", o, state.box === o.id, "");
+      });
+      return h + "</div>";
+    },
     condition: function () {
       var sxs = state.category === "sxs";
       var h = head(sxs ? "How dirty is it?" : "What does your inside need?", sxs ? "Be honest. It helps us quote accurately and avoid surprises." : "Pick the level that sounds most like your vehicle.");
@@ -390,6 +419,7 @@
         r.lines.forEach(function (l) { h += "<li><span>" + esc(l.name) + "</span><strong>" + (l.label || money(l.price)) + "</strong></li>"; });
         h += "</ul>";
       }
+      if (asksBox() && state.box === "yes") h += '<p class="qb-skip">Please have your truck box emptied before we arrive. If there is still stuff in it, a ' + money(CFG.truckBox.emptyFee) + ' trash declutter fee applies.</p>';
       h += '<form class="qb-form" id="qbForm" novalidate><h3 class="qb-form-title">Pick a day <small>(optional)</small></h3>' +
         '<p class="qb-hours">Mon&ndash;Fri 8 am to 5 pm, Saturday 8 am to noon. We will text you to confirm. Your time is not booked until we do.</p>' +
         '<div class="field"><label for="qbDate">Date</label><input id="qbDate" type="date" min="' + isoDay(1) + '" max="' + isoDay(CFG.bookAheadDays) + '" value="' + esc(c.date || "") + '"></div>' +
@@ -465,6 +495,7 @@
     if (step === "keep") return !!state.keep;
     if (step === "tier") return !!state.service;
     if (step === "vehicle") return !!state.vehicle;
+    if (step === "box") return !!state.box;
     if (step === "condition") return !!state.condition;
     return true;
   }
@@ -498,7 +529,7 @@
     if (level === "category") { state.type = null; state.vehicle = null; }
     if (level === "category" || level === "type") { state.correction = null; state.keep = null; }
     if (level === "category" || level === "type") state.service = null;
-    state.condition = null; state.problems = []; state.addons = [];
+    state.box = null; state.condition = null; state.problems = []; state.addons = [];
   }
 
   body.addEventListener("change", function (e) {
@@ -524,6 +555,7 @@
     } else if (t.name === "qb-service") {
       if (state.service !== t.value) { clearFrom("service"); state.service = t.value; }
     } else if (t.name === "qb-vehicle") state.vehicle = t.value;
+    else if (t.name === "qb-box") state.box = t.value;
     else if (t.name === "qb-condition") {
       state.condition = t.value;
       if (byId(conds(), t.value).custom) state.problems = [];
@@ -587,6 +619,7 @@
         "plans-to-keep": state.keep ? byId(CFG.keepOptions, state.keep).name : "n/a",
         "paint-correction": state.correction ? byId(CFG.corrections, state.correction).name : "n/a",
         "vehicle": veh.name, "condition": cond ? cond.name : "n/a",
+        "truck-box": !asksBox() ? "n/a" : state.box === "yes" ? "YES, clean it (must be emptied, or " + money(CFG.truckBox.emptyFee) + " declutter)" : "No, leave it",
         "extra-problems": names(CFG.problems, state.problems), "add-ons": names(CFG.addons, state.addons),
         "estimated-total": r.custom ? (r.startsAt ? "From " + money(r.startsAt) + ". " : "") + "Needs a look first (photos)" : money(r.total) + "+",
         "estimated-time": r.timeText, "needs-inspection": r.custom ? "YES" : "No",
