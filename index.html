@@ -521,9 +521,10 @@
         <img src="images/fleet.jpg" alt="Freshly detailed fleet of red and white pickup trucks parked outside a commercial building" loading="lazy">
       </div>
       <div data-animate>
-        <span class="eyebrow">For Businesses — Fleet &amp; Commercial Detailing</span>
-        <h2>Fleet Guard Program</h2>
-        <p>We recently completed a full detail for a local fleet of service trucks — and we&rsquo;re set up to keep your whole fleet looking sharp on a regular schedule. Volume pricing available for multiple vehicles.</p>
+        <span class="fleet-tag">For Businesses</span>
+        <h2>Fleet &amp; Commercial Detailing</h2>
+        <span class="eyebrow">Fleet Guard Program</span>
+        <p>Keep your business vehicles looking sharp. We can detail your whole fleet on a regular schedule, with volume pricing for multiple vehicles.</p>
         <ul class="about-list">
           <li>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -547,7 +548,7 @@
             </span>
           </li>
         </ul>
-        <a class="btn btn-primary btn-block book-cta fleet-cta" href="#book" data-service="Fleet Guard Program">Get a Fleet Quote</a>
+        <a class="btn btn-primary btn-block qb-fleet-open fleet-cta" href="#contact">Get a Fleet Quote</a>
       </div>
     </div>
   </section>
@@ -592,6 +593,9 @@
     <input type="text" name="vehicle">
     <input type="text" name="condition">
     <input type="text" name="truck-box">
+    <input type="text" name="business-name">
+    <input type="text" name="number-of-vehicles">
+    <input type="text" name="how-often">
     <input type="text" name="extra-problems">
     <input type="text" name="add-ons">
     <input type="text" name="estimated-total">
@@ -612,6 +616,7 @@
         <div class="qb-progress" aria-hidden="true"><div class="qb-progress-bar" id="qbBar"></div></div>
       </div>
       <div class="qb-body" id="qbBody" tabindex="-1"></div>
+      <div class="qb-running" id="qbRunning" aria-live="polite" hidden></div>
       <div class="qb-nav" id="qbNav">
         <button type="button" class="btn btn-outline-dark" id="qbBack">Back</button>
         <button type="button" class="btn btn-primary" id="qbNext">Next</button>

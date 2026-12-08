@@ -459,6 +459,20 @@ textarea:focus-visible {
   box-shadow: var(--shadow-card);
 }
 .fleet-media img { width: 100%; height: 100%; object-fit: cover; }
+.fleet-tag {
+  display: inline-block;
+  margin-bottom: var(--space-3);
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--copper-400);
+  color: #111;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.fleet-grid h2 { font-size: clamp(2.25rem, 5vw, 3.25rem); }
 
 @media (min-width: 900px) {
   .fleet-grid { grid-template-columns: 0.9fr 1.1fr; }
@@ -1396,6 +1410,11 @@ textarea:focus-visible {
 }
 
 .qb-nav [hidden] { display: none !important; }
+
+.qb-running { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px var(--space-5); background: var(--ink); color: #fff; font-size: 0.95rem; }
+.qb-running strong { font-family: var(--font-display); font-size: 1.5rem; color: #d4ab6c; white-space: nowrap; }
+.qb-running[hidden] { display: none; }
+@media (max-width: 640px) { .qb-running { padding: 10px var(--space-3); } }
 
 .qb-opt input:disabled + .qb-card { opacity: .55; border-style: dashed; cursor: not-allowed; }
 .qb-opt:hover input:disabled + .qb-card { border-color: #c9c9c9; }

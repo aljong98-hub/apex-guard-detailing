@@ -8,9 +8,9 @@
   "use strict";
 
   var CFG = {
-    /* false = prices stay hidden on the choice screens; the customer sees the full breakdown at the end.
-       Set to true to show "from $X" / "+$X" tags on every option. */
-    showPrices: false,
+    /* true = prices show on each choice and a running total shows at the bottom.
+       false = the customer only sees prices on the final estimate. Fleet quotes never show prices. */
+    showPrices: true,
     categories: [
       { id: "car", name: "Car, SUV or truck", desc: "Full details, inside only, exterior only, paint correction and ceramic coatings." },
       { id: "sxs", name: "Side-by-side / ATV / UTV", desc: "Trail mud, dust and grime cleaned off your off-road machine." }
@@ -102,13 +102,13 @@
       { id: "short", name: "Within the next 5 years", desc: "Planning to sell or trade it in, or upgrade soon.", recommend: "ceramic5" },
       { id: "long",  name: "Longer than 5 years",     desc: "Keeping it for the long haul.",                       recommend: "ceramic8" }
     ],
-    /* "What does your inside need?" Level 1 is the package price. Level 2 is +$100
+    /* "What does your inside need?" Level 1 is the package price. Level 2 is +$99
        (+$50 on Ultimate Guard, which already includes shampoo and steam). Level 3 starts at $599. */
     conditions: [
       { id: "lvl1", name: "Level 1: Regular detail", price: 0, hours: 0,
         desc: "For vehicles in average condition. Not a restoration for neglected vehicles.",
         bullets: ["Light dust and everyday dirt", "A few crumbs, some sand on the mats", "No heavy stains or thick pet hair"] },
-      { id: "lvl2", name: "Level 2: Deep clean & reset", price: 100, hours: 1.5,
+      { id: "lvl2", name: "Level 2: Deep clean & reset", price: 99, hours: 1.5,
         priceFor: { ultimate: 50 }, hoursFor: { ultimate: 1 },
         desc: "For vehicles that haul kids or pets, or have not been detailed in a long time.",
         bullets: ["Noticeable pet hair", "Food or drink spills and set-in stains", "Kids' messes, sticky spots and ground-in dirt"] },
@@ -122,7 +122,7 @@
       { id: "caked",  name: "Caked-on", desc: "Thick, packed mud in the wheel wells and suspension.", price: 20, hours: 1 }
     ],
     problems: [
-      { id: "salt",   name: "Salt stains",           desc: "White salt marks on carpets and mats", price: 30, hours: 0.5 },
+      { id: "salt",   name: "Heavy salt stains",     desc: "Thick white salt marks on carpets and mats", price: 15, hours: 0.5 },
       { id: "pet",    inLvl2: true, name: "Pet hair",              desc: "Embedded hair in carpets and seats",    price: 40, hours: 0.75 },
       { id: "stains", inLvl2: true, name: "Heavy stains or spills", desc: "Coffee, food, kids' mess, set-in marks", price: 40, hours: 0.75 },
       { id: "trash",  name: "Trash declutter",       desc: "Lots of garbage or loose items to clear out. The car should be ready to detail when we arrive.", price: 15, hours: 0.25 }
@@ -136,6 +136,24 @@
       options: [
         { id: "yes", name: "Yes, clean my box", desc: "Please have it emptied before we arrive. If there is still stuff in it, a $15 trash declutter fee applies." },
         { id: "no",  name: "No, leave my box", desc: "We will not touch the inside of the box or anything in it." }
+      ]
+    },
+    /* Fleet quote ("Get a Fleet Quote"). No prices are shown: fleets are quoted by hand. */
+    fleet: {
+      min: 2,
+      types: ["full", "interior", "exterior"],
+      vehicles: [
+        { id: "sedan",     name: "Sedans / cars",     desc: "Cars, coupes and hatchbacks" },
+        { id: "suv",       name: "SUVs",              desc: "Compact, mid-size and 3-row" },
+        { id: "midtruck",  name: "Midsize trucks",    desc: "Tacoma, Colorado, Ranger and similar" },
+        { id: "fulltruck", name: "Full-size trucks",  desc: "F-150, Silverado, Ram and similar" },
+        { id: "van",       name: "Vans",              desc: "Minivans, passenger and cargo vans" },
+        { id: "other",     name: "Something else",    desc: "Tell us about it in the notes" }
+      ],
+      howOften: ["One time", "Weekly", "Monthly", "Seasonal", "Not sure yet"],
+      boxOptions: [
+        { id: "yes", name: "Yes, clean the boxes", desc: "Please have them emptied before we arrive. A $15 trash declutter fee applies for each box that still has stuff in it." },
+        { id: "no",  name: "No, leave the boxes", desc: "We will not touch the inside of the boxes or anything in them." }
       ]
     },
     addons: [
@@ -170,8 +188,9 @@
 
   var state, stepIndex, lastFocus;
 
-  function reset() {
-    state = { category: null, type: null, correction: null, keep: null, service: null, vehicle: null, box: null, condition: null, problems: [], addons: [], contact: {} };
+  function reset(fleet) {
+    state = { fleet: !!fleet, count: "", vehicles: [], category: null, type: null, correction: null, keep: null, service: null, vehicle: null, box: null, condition: null, problems: [], addons: [], contact: {} };
+    if (fleet) state.category = "car";
     stepIndex = 0;
   }
 
@@ -192,10 +211,29 @@
 
   /* ---------- flow ---------- */
   function asksBox() {
-    return CFG.truckBox.services.indexOf(state.service) > -1 && CFG.truckBox.vehicles.indexOf(state.vehicle) > -1;
+    var picked = state.fleet ? state.vehicles : [state.vehicle];
+    return CFG.truckBox.services.indexOf(state.service) > -1 &&
+      picked.some(function (id) { return CFG.truckBox.vehicles.indexOf(id) > -1; });
   }
 
+  function fleetSteps() {
+    var type = byId(CFG.carTypes, state.type);
+    var s = ["count", "type"];
+    if (!type || type.tiers.length > 1) s.push("tier");
+    s.push("fleet");
+    if (asksBox()) s.push("box");
+    if (!type || type.id !== "exterior") {
+      s.push("condition");
+      if (state.condition !== "disaster") s.push("problems");
+    }
+    s.push("addons", "estimate");
+    return s;
+  }
+
+  function validCount() { return /^\d+$/.test(state.count) && +state.count >= CFG.fleet.min; }
+
   function steps() {
+    if (state.fleet) return fleetSteps();
     var s = ["category"];
     if (state.category === "sxs") {
       return s.concat(["vehicle", "condition", "estimate"]);
@@ -297,9 +335,34 @@
     return min;
   }
 
+  /* ---------- prices shown on the choices ---------- */
+  // A 2-step correction costs extra on top of the coating.
+  function upgradeFor(tier) { return state.correction === "two" ? CFG.twoStep[tier] - CFG.oneStep[tier] : 0; }
+  // Lowest price for a package, including the 2-step upgrade if they picked it.
+  function startingPrice(sv) {
+    if (sv.type !== "ceramic" || state.correction !== "two") return lowestOf(sv);
+    return Math.min.apply(null, Object.keys(sv.prices).map(function (tier) { return sv.prices[tier] + upgradeFor(tier); }));
+  }
+  function vehiclePrice(v) {
+    var sv = svc();
+    if (v.custom) return "Quoted";
+    if (!sv) return "";
+    return money(priceFor(sv, v) + (sv.type === "ceramic" ? upgradeFor(v.tier) : 0));
+  }
+
+  function updateRunning() {
+    var el = document.getElementById("qbRunning");
+    var show = CFG.showPrices && !state.fleet && !!svc() && !!byId(sizes(), state.vehicle);
+    el.hidden = !show;
+    if (!show) return;
+    var r = calc();
+    el.innerHTML = "<span>Your estimate so far</span><strong>" +
+      (!r.custom ? money(r.total) + "+" : r.startsAt ? "From " + money(r.startsAt) : "Quoted after a look") + "</strong>";
+  }
+
   /* ---------- rendering ---------- */
   function optionHTML(type, name, o, checked, priceText) {
-    if (!CFG.showPrices) priceText = "";
+    if (!CFG.showPrices || state.fleet) priceText = "";
     return '<label class="qb-opt"><input type="' + type + '" name="' + name + '" value="' + o.id + '"' + (checked ? " checked" : "") + (o.comingSoon || o.disabled ? " disabled" : "") + '>' +
       '<span class="qb-card"><span class="qb-card-top"><strong>' + esc(o.name) + '</strong>' +
       (priceText ? '<em class="qb-price">' + priceText + "</em>" : "") + "</span>" +
@@ -314,6 +377,17 @@
   }
 
   var renderers = {
+    count: function () {
+      return head("How many vehicles?", "Tell us the size of your fleet. The more vehicles, the more you save per vehicle.") +
+        '<div class="field"><label for="qbCount">Number of vehicles</label><input id="qbCount" name="qb-count" type="number" inputmode="numeric" min="' + CFG.fleet.min + '" step="1" value="' + esc(state.count) + '"></div>' +
+        '<p class="qb-skip">Just one vehicle? Close this and use the instant quote instead.</p>';
+    },
+    fleet: function () {
+      var h = head("What kind of vehicles?", "Select all that apply.");
+      h += '<div class="qb-options">';
+      CFG.fleet.vehicles.forEach(function (v) { h += optionHTML("checkbox", "qb-fleetvehicle", v, state.vehicles.indexOf(v.id) > -1, ""); });
+      return h + "</div>";
+    },
     category: function () {
       var h = head("What are we detailing?", "Pick one and we'll tailor the questions.");
       h += '<div class="qb-options">';
@@ -323,14 +397,23 @@
     type: function () {
       var h = head("What kind of service?", "Choose what you need. You can add extras later.");
       h += '<div class="qb-options">';
-      CFG.carTypes.forEach(function (t) { h += optionHTML("radio", "qb-type", t, state.type === t.id, "from " + money(lowestPrice(t.tiers))); });
+      CFG.carTypes.forEach(function (t) {
+        if (state.fleet && CFG.fleet.types.indexOf(t.id) === -1) return;
+        h += optionHTML("radio", "qb-type", t, state.type === t.id, "from " + money(lowestPrice(t.tiers)));
+      });
       return h + "</div>";
     },
     correction: function () {
       var h = head("How's your paint looking?", "We only correct paint we are about to protect, so correction is always finished with a ceramic coating.");
       h += '<div class="qb-options">';
-      CFG.corrections.forEach(function (c) { h += optionHTML("radio", "qb-correction", c, state.correction === c.id, ""); });
-      return h + '</div><p class="qb-skip">Want the 5-year+ coating? It needs paint correction first, so pick one of the two correction options. Not sure which? Choose the closest one. We check your paint in person and you approve the price before we start.</p>';
+      CFG.corrections.forEach(function (c) {
+        var five = byId(CFG.services, "ceramic5").prices;
+        var from = c.id === "none" ? lowestOf(byId(CFG.services, "ceramic2"))
+          : c.id === "one" ? lowestOf(byId(CFG.services, "ceramic5"))
+          : Math.min.apply(null, Object.keys(five).map(function (tier) { return five[tier] + CFG.twoStep[tier] - CFG.oneStep[tier]; }));
+        h += optionHTML("radio", "qb-correction", c, state.correction === c.id, "from " + money(from));
+      });
+      return h + '</div><p class="qb-skip">Want the 5-year+ coating? It needs paint correction first, so pick one of the two correction options. Not sure which? Choose the closest one. We check your paint in person and confirm which one it needs before we start.</p>';
     },
     keep: function () {
       var h = head("How long will you keep the vehicle?", "A ceramic coating is an investment. We will point you to the one that fits how long you will have it.");
@@ -350,7 +433,7 @@
       ids.forEach(function (id) {
         var sv = byId(CFG.services, id);
         if (rec && !sv.comingSoon) sv = Object.assign({}, sv, { tag: id === rec ? "Recommended for you" : null });
-        h += optionHTML("radio", "qb-service", sv, state.service === sv.id, sv.comingSoon ? "" : "from " + money(lowestOf(sv)));
+        h += optionHTML("radio", "qb-service", sv, state.service === sv.id, sv.comingSoon ? "" : "from " + money(startingPrice(sv)));
       });
       h += "</div>";
       if (rec && byId(CFG.services, rec).comingSoon) h += '<p class="qb-skip">The 8-year+ coating would suit you best, and it is coming soon. The 5-year+ is our longest option today.</p>';
@@ -360,29 +443,34 @@
       var sxs = state.category === "sxs";
       var h = head(sxs ? "What are you bringing out?" : "What are you driving?", sxs ? "Bigger machines take more time." : "Bigger vehicles take more time and product.");
       h += '<div class="qb-options">';
-      sizes().forEach(function (v) { h += optionHTML("radio", "qb-vehicle", v, state.vehicle === v.id, ""); });
+      sizes().forEach(function (v) { h += optionHTML("radio", "qb-vehicle", v, state.vehicle === v.id, vehiclePrice(v)); });
       return h + "</div>";
     },
     box: function () {
-      var h = head("Need your truck box cleaned?", "Lots of trucks carry work gear, so we only clean the box if you ask us to.");
+      var h = head(state.fleet ? "Need the truck boxes cleaned?" : "Need your truck box cleaned?", "Lots of trucks carry work gear, so we only clean the box if you ask us to.");
       h += '<div class="qb-options">';
-      CFG.truckBox.options.forEach(function (o) {
-        h += optionHTML("radio", "qb-box", o, state.box === o.id, "");
+      (state.fleet ? CFG.fleet.boxOptions : CFG.truckBox.options).forEach(function (o) {
+        h += optionHTML("radio", "qb-box", o, state.box === o.id, o.id !== "yes" ? "" : CFG.truckBox.price ? "+" + money(CFG.truckBox.price) : "Included");
       });
       return h + "</div>";
     },
     condition: function () {
       var sxs = state.category === "sxs";
-      var h = head(sxs ? "How dirty is it?" : "What does your inside need?", sxs ? "Be honest. It helps us quote accurately and avoid surprises." : "Pick the level that sounds most like your vehicle.");
+      var h = state.fleet ? head("What do the insides need?", "Pick the level that fits most of your vehicles.")
+        : head(sxs ? "How dirty is it?" : "What does your inside need?", sxs ? "Be honest. It helps us quote accurately and avoid surprises." : "Pick the level that sounds most like your vehicle.");
+      h += '<div class="qb-callout">' + (sxs
+        ? "<strong>Not sure? Choose the dirtier one.</strong> Pricing is based on the actual condition. If it is dirtier than you picked, we'll check in before we start and work based on the result you are looking for."
+        : "<strong>Not sure? Choose the heavier level.</strong> Pricing is based on the actual condition. If a higher level is needed, we'll check in before we start and work based on the result you are looking for.") + "</div>";
       h += '<div class="qb-options">';
       conds().forEach(function (c) {
+        var sv = svc(), cp = c.priceFor && sv && c.priceFor[sv.id] != null ? c.priceFor[sv.id] : c.price;
         h += optionHTML("radio", "qb-condition", c, state.condition === c.id,
-          c.custom ? "Quote after photos" : (c.price ? "+" + money(c.price) : "Included"));
+          c.custom ? (c.startsAt ? "from " + money(c.startsAt) : "Quote after photos") : (cp ? "+" + money(cp) : "Included"));
       });
-      return h + '</div><p class="qb-skip">Not sure? Choose the heavier level. We confirm the condition when we arrive, and you always approve the price before we start.</p>';
+      return h + "</div>";
     },
     problems: function () {
-      var h = head("Any of these?", "Select all that apply. They take extra time and care.");
+      var h = head("Any of these?", state.fleet ? "Select anything that applies to any of your vehicles." : "Select all that apply. They take extra time and care.");
       h += '<div class="qb-options">';
       CFG.problems.forEach(function (p) {
         if (p.inLvl2 && state.condition === "lvl2") return;
@@ -397,11 +485,14 @@
       CFG.addons.forEach(function (a) {
         if (a.needsPaintWork && !(sv.includes.ext && sv.type !== "ceramic")) return; // polish only with a non-ceramic exterior service
         if (a.needsInterior && !sv.includes.int) return;
-        h += optionHTML("checkbox", "qb-addon", a, state.addons.indexOf(a.id) > -1, "+" + money(a.price));
+        var veh = byId(CFG.vehicles, state.vehicle);
+        var ap = a.byTier && veh && !veh.custom ? CFG[a.byTier][veh.tier] : a.price;
+        h += optionHTML("checkbox", "qb-addon", a, state.addons.indexOf(a.id) > -1, (a.byTier && !(veh && !veh.custom) ? "from " : "+") + money(ap));
       });
       return h + '</div><p class="qb-skip">Nothing extra? Just tap Next.</p>';
     },
     estimate: function () {
+      if (state.fleet) return fleetRequest();
       var r = calc(), c = state.contact;
       var h = "";
       if (r.custom) {
@@ -441,6 +532,118 @@
       return h;
     }
   };
+
+  /* ---------- fleet request ---------- */
+  function names(list, ids) { return ids.map(function (id) { return byId(list, id).name; }).join(", ") || "None"; }
+
+  function fleetAnswers() {
+    var cond = state.type === "exterior" ? null : byId(CFG.conditions, state.condition);
+    return {
+      count: state.count,
+      service: svc().name,
+      vehicles: names(CFG.fleet.vehicles, state.vehicles),
+      condition: cond ? cond.name : "n/a",
+      box: !asksBox() ? "n/a" : state.box === "yes" ? "YES, clean them (must be emptied, or " + money(CFG.truckBox.emptyFee) + " declutter per box)" : "No, leave them",
+      problems: names(CFG.problems, state.problems),
+      addons: names(CFG.addons, state.addons)
+    };
+  }
+
+  function fleetRequest() {
+    var c = state.contact, a = fleetAnswers();
+    var rows = [["Vehicles", a.count], ["Service", a.service], ["Types", a.vehicles]];
+    if (a.condition !== "n/a") rows.push(["Inside", a.condition], ["Extra problems", a.problems]);
+    if (asksBox()) rows.push(["Truck boxes", state.box === "yes" ? "Clean them" : "Leave them"]);
+    rows.push(["Add-ons", a.addons]);
+    var h = head("Your fleet request", "Check your answers, then tell us about your business.");
+    h += '<div class="qb-callout qb-note"><strong>Fleet pricing is quoted for your business.</strong> Send this and we will get back to you with your volume price. Nothing is booked until you approve it.</div>';
+    h += '<ul class="qb-lines">' + rows.map(function (r) { return "<li><span>" + r[0] + "</span><strong>" + esc(r[1]) + "</strong></li>"; }).join("") + "</ul>";
+    if (asksBox() && state.box === "yes") h += '<p class="qb-skip">Please have the truck boxes emptied before we arrive. A ' + money(CFG.truckBox.emptyFee) + ' trash declutter fee applies for each box that still has stuff in it.</p>';
+    h += '<form class="qb-form" id="qbForm" novalidate><h3 class="qb-form-title">Your business</h3>' +
+      '<div class="qb-fields">' +
+      field("qbBusiness", "Company / business name *", "text", c.business, "organization") +
+      field("qbName", "Contact name *", "text", c.name, "name") + field("qbPhone", "Phone *", "tel", c.phone, "tel") +
+      field("qbEmail", "Email *", "email", c.email, "email") +
+      field("qbStreet", "Where are the vehicles? *", "text", c.street, "address-line1", "Street address") +
+      field("qbTown", "Town / city *", "text", c.town, "address-level2") +
+      field("qbPostal", "Postal code *", "text", c.postal, "postal-code", "A1A 1A1") +
+      '<div class="field"><label for="qbOften">How often?</label><select id="qbOften">' +
+      CFG.fleet.howOften.map(function (o) { return "<option" + (c.often === o ? " selected" : "") + ">" + o + "</option>"; }).join("") +
+      "</select></div>" +
+      '<div class="field"><label for="qbDate">Preferred start date (optional)</label><input id="qbDate" type="date" min="' + isoDay(1) + '" max="' + isoDay(CFG.bookAheadDays) + '" value="' + esc(c.date || "") + '"></div>' +
+      "</div>" +
+      '<div class="field"><label for="qbNotes">Anything else we should know?</label><textarea id="qbNotes" rows="3" placeholder="How many of each vehicle, best time to work on them…">' + esc(c.notes || "") + "</textarea></div>" +
+      '<input type="text" id="qbHoney" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">' +
+      '<button type="submit" class="btn btn-primary btn-block" id="qbSubmit">Request my fleet quote</button>' +
+      '<p class="qb-status" id="qbStatus" role="status"></p>' +
+      "</form>";
+    return h;
+  }
+
+  function bindFleetForm() {
+    var form = document.getElementById("qbForm");
+    form.addEventListener("input", readContact);
+    form.addEventListener("change", readContact);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      readContact();
+      var c = state.contact;
+      if (!c.business || !c.name || !c.phone || !c.email || !c.street || !c.town || !c.postal) {
+        return showError("Please fill in your business name, contact name, phone, email and full address, including your postal code.");
+      }
+      var postal = cleanPostal(c.postal);
+      if (!postal) return showError("Please check your postal code. It should look like A1A 1A1.");
+      if (c.date) {
+        var check = dayCheck(c.date, 1);
+        if (!check.ok) return showError(check.note);
+      }
+      var a = fleetAnswers();
+      // Field names must match the hidden "instant-quote" form in index.html.
+      send({
+        "form-name": "instant-quote", "bot-field": document.getElementById("qbHoney").value,
+        "subject": "FLEET quote request - " + c.business + " (" + a.count + " vehicles)",
+        "request-type": "FLEET quote (needs your price)",
+        "business-name": c.business, "number-of-vehicles": a.count, "how-often": c.often,
+        "name": c.name, "phone": c.phone, "email": c.email, "address": c.street + ", " + c.town + ", " + postal,
+        "preferred-date": c.date ? niceDay(c.date) : "-",
+        "category": "Fleet", "service": a.service, "vehicle": a.vehicles, "condition": a.condition, "truck-box": a.box,
+        "extra-problems": a.problems, "add-ons": a.addons,
+        "notes": c.notes || "-"
+      }, c, "Your fleet request is in. We'll get back to you with your volume price.");
+    });
+  }
+
+  function showError(text) {
+    var status = document.getElementById("qbStatus");
+    status.textContent = text; status.setAttribute("data-state", "error");
+  }
+
+  // Returns "A1A 1A1", or "" if it is not a Canadian postal code.
+  function cleanPostal(value) {
+    var p = value.toUpperCase().replace(/[\s-]/g, "");
+    return /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(p) ? p.slice(0, 3) + " " + p.slice(3) : "";
+  }
+
+  function send(data, c, thanks) {
+    var status = document.getElementById("qbStatus");
+    var btn = document.getElementById("qbSubmit"); btn.disabled = true;
+    status.textContent = "Sending your request…"; status.removeAttribute("data-state");
+    fetch("/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data).toString() })
+      .then(function (res) {
+        if (!res.ok) throw new Error("Form responded with " + res.status);
+        body.innerHTML = head("Thanks, " + c.name.split(" ")[0] + "!", "") +
+          '<div class="qb-callout">' + thanks + "</div>" +
+          '<button type="button" class="btn btn-outline-dark" id="qbDone">Close</button>';
+        labelEl.textContent = "Sent"; barEl.style.width = "100%";
+        document.getElementById("qbRunning").hidden = true;
+        document.getElementById("qbDone").addEventListener("click", close);
+        var t = document.getElementById("qbTitle"); t.setAttribute("tabindex", "-1"); t.focus();
+      })
+      .catch(function () {
+        showError("Sorry, your request didn't send. Your answers are still here, so please try again, or text us at " + CFG.phone + ".");
+        btn.disabled = false;
+      });
+  }
 
   /* ---------- booking day and time ---------- */
   function isoDay(offset) {
@@ -489,6 +692,8 @@
   }
 
   function canAdvance(step) {
+    if (step === "count") return validCount();
+    if (step === "fleet") return state.vehicles.length > 0;
     if (step === "category") return !!state.category;
     if (step === "type") return !!state.type;
     if (step === "correction") return !!state.correction;
@@ -510,9 +715,11 @@
     btnBack.hidden = stepIndex === 0;
     btnNext.disabled = !canAdvance(step);
     nav.style.display = step === "estimate" ? "none" : "";
+    if (step === "estimate") document.getElementById("qbRunning").hidden = true;
+    else updateRunning();
     body.scrollTop = 0;
     if (focusTitle) { var t = document.getElementById("qbTitle"); if (t) { t.setAttribute("tabindex", "-1"); t.focus({ preventScroll: true }); } }
-    if (step === "estimate") { bindForm(); showBack(); }
+    if (step === "estimate") { if (state.fleet) bindFleetForm(); else bindForm(); showBack(); }
   }
 
   // On the estimate step the nav is hidden, so add an inline back link.
@@ -556,6 +763,11 @@
       if (state.service !== t.value) { clearFrom("service"); state.service = t.value; }
     } else if (t.name === "qb-vehicle") state.vehicle = t.value;
     else if (t.name === "qb-box") state.box = t.value;
+    else if (t.name === "qb-count") state.count = t.value.trim();
+    else if (t.name === "qb-fleetvehicle") {
+      var at = state.vehicles.indexOf(t.value);
+      if (t.checked && at === -1) state.vehicles.push(t.value); else if (!t.checked && at > -1) state.vehicles.splice(at, 1);
+    }
     else if (t.name === "qb-condition") {
       state.condition = t.value;
       if (byId(conds(), t.value).custom) state.problems = [];
@@ -566,6 +778,14 @@
       if (t.checked && i === -1) arr.push(t.value); else if (!t.checked && i > -1) arr.splice(i, 1);
     }
     btnNext.disabled = !canAdvance(steps()[stepIndex]);
+    updateRunning();
+  });
+
+  // The vehicle count should enable "Next" while it is being typed.
+  body.addEventListener("input", function (e) {
+    if (e.target.name !== "qb-count") return;
+    state.count = e.target.value.trim();
+    btnNext.disabled = !validCount();
   });
 
   btnNext.addEventListener("click", function () {
@@ -577,7 +797,7 @@
 
   function readContact() {
     var g = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; };
-    state.contact = { name: g("qbName"), phone: g("qbPhone"), email: g("qbEmail"), street: g("qbStreet"), town: g("qbTown"), postal: g("qbPostal"), date: g("qbDate"), slot: state.contact.slot || "", notes: g("qbNotes") };
+    state.contact = { business: g("qbBusiness"), often: g("qbOften"), name: g("qbName"), phone: g("qbPhone"), email: g("qbEmail"), street: g("qbStreet"), town: g("qbTown"), postal: g("qbPostal"), date: g("qbDate"), slot: state.contact.slot || "", notes: g("qbNotes") };
   }
 
   function bindForm() {
@@ -596,11 +816,8 @@
         status.textContent = "Please fill in your name, phone, email and full address, including your postal code.";
         status.setAttribute("data-state", "error"); return;
       }
-      var postal = c.postal.toUpperCase().replace(/[\s-]/g, "");
-      if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(postal)) {
-        status.textContent = "Please check your postal code. It should look like A1A 1A1.";
-        status.setAttribute("data-state", "error"); return;
-      }
+      var postal = cleanPostal(c.postal);
+      if (!postal) return showError("Please check your postal code. It should look like A1A 1A1.");
       var check = dayCheck(c.date, calc().hours);
       if (c.date && (!check.ok || !c.slot)) {
         status.textContent = !check.ok ? check.note : "Please choose a time of day, or clear the date.";
@@ -608,13 +825,12 @@
       }
       var slot = c.date ? byId(CFG.slots, c.slot) : null;
       var r = calc(), sv = svc(), veh = byId(sizes(), state.vehicle), cond = byId(conds(), state.condition), cat = byId(CFG.categories, state.category);
-      var names = function (list, ids) { return ids.map(function (id) { return byId(list, id).name; }).join(", ") || "None"; };
       // Field names must match the hidden "instant-quote" form in index.html.
       var data = {
         "form-name": "instant-quote", "bot-field": document.getElementById("qbHoney").value,
         "subject": (slot ? "Booking request - " : "Instant quote request - ") + sv.name + " - " + c.name,
         "request-type": slot ? "BOOKING (needs your confirmation)" : "Quote only",
-        "name": c.name, "phone": c.phone, "email": c.email, "address": c.street + ", " + c.town + ", " + postal.slice(0, 3) + " " + postal.slice(3), "preferred-date": slot ? niceDay(c.date) : "-", "preferred-time": slot ? slot.name + " (" + slot.desc.toLowerCase() + ")" : "-",
+        "name": c.name, "phone": c.phone, "email": c.email, "address": c.street + ", " + c.town + ", " + postal, "preferred-date": slot ? niceDay(c.date) : "-", "preferred-time": slot ? slot.name + " (" + slot.desc.toLowerCase() + ")" : "-",
         "category": cat.name, "service": sv.name,
         "plans-to-keep": state.keep ? byId(CFG.keepOptions, state.keep).name : "n/a",
         "paint-correction": state.correction ? byId(CFG.corrections, state.correction).name : "n/a",
@@ -625,31 +841,16 @@
         "estimated-time": r.timeText, "needs-inspection": r.custom ? "YES" : "No",
         "notes": c.notes || "-"
       };
-      var btn = document.getElementById("qbSubmit"); btn.disabled = true;
-      status.textContent = "Sending your request…"; status.removeAttribute("data-state");
-      fetch("/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data).toString() })
-        .then(function (res) {
-          if (!res.ok) throw new Error("Form responded with " + res.status);
-          body.innerHTML = head("Thanks, " + c.name.split(" ")[0] + "!", "") +
-            '<div class="qb-callout">' + (slot
-              ? "Your request for <strong>" + esc(niceDay(c.date)) + ", " + slot.name.toLowerCase() + "</strong> is in. <strong>It is not confirmed yet.</strong> We will text you to confirm."
-              : "Your request is in. We'll get back to you soon with " + (r.custom ? "next steps for a quick look." : "your confirmed price and available times.")) + "</div>" +
-            '<button type="button" class="btn btn-outline-dark" id="qbDone">Close</button>';
-          labelEl.textContent = "Sent"; barEl.style.width = "100%";
-          document.getElementById("qbDone").addEventListener("click", close);
-          var t = document.getElementById("qbTitle"); t.setAttribute("tabindex", "-1"); t.focus();
-        })
-        .catch(function () {
-          status.textContent = "Sorry, your request didn't send. Your answers are still here, so please try again, or text us at " + CFG.phone + ".";
-          status.setAttribute("data-state", "error"); btn.disabled = false;
-        });
+      send(data, c, slot
+        ? "Your request for <strong>" + esc(niceDay(c.date)) + ", " + slot.name.toLowerCase() + "</strong> is in. <strong>It is not confirmed yet.</strong> We will text you to confirm."
+        : "Your request is in. We'll get back to you soon with " + (r.custom ? "next steps for a quick look." : "your confirmed price and available times."));
     });
   }
 
   /* ---------- open / close ---------- */
-  function open() {
+  function open(fleet) {
     lastFocus = document.activeElement;
-    reset();
+    reset(fleet);
     modal.hidden = false; document.body.style.overflow = "hidden";
     render(true);
   }
@@ -658,7 +859,10 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
   document.querySelectorAll(".qb-open").forEach(function (el) {
-    el.addEventListener("click", function (e) { e.preventDefault(); open(); });
+    el.addEventListener("click", function (e) { e.preventDefault(); open(false); });
+  });
+  document.querySelectorAll(".qb-fleet-open").forEach(function (el) {
+    el.addEventListener("click", function (e) { e.preventDefault(); open(true); });
   });
   btnClose.addEventListener("click", close);
   modal.querySelectorAll("[data-qb-close]").forEach(function (el) { el.addEventListener("click", close); });
