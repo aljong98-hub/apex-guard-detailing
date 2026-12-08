@@ -107,11 +107,11 @@
     conditions: [
       { id: "lvl1", name: "Level 1: Regular detail", price: 0, hours: 0,
         desc: "For vehicles in average condition. Not a restoration for neglected vehicles.",
-        bullets: ["Thorough vacuum of carpets, seats and mats", "Dash, door panels and vents wiped down", "Cracks and crevices detailed", "Windows and mirrors cleaned"] },
+        bullets: ["Light dust and everyday dirt", "A few crumbs, some sand on the mats", "No heavy stains or thick pet hair"] },
       { id: "lvl2", name: "Level 2: Deep clean & reset", price: 100, hours: 1.5,
         priceFor: { ultimate: 50 }, hoursFor: { ultimate: 1 },
         desc: "For vehicles that haul kids or pets, or have not been detailed in a long time.",
-        bullets: ["Everything in Level 1", "Shampoo and extraction", "Steam cleaning", "Stain removal and spot treatment", "Pet hair removal"] },
+        bullets: ["Noticeable pet hair", "Food or drink spills and set-in stains", "Kids' messes, sticky spots and ground-in dirt"] },
       { id: "disaster", name: "Level 3: Restoration", custom: true, startsAt: 599, time: "6+ hrs",
         desc: "For neglected vehicles. We need to see it to confirm the price.",
         bullets: ["Severe pet hair", "Severe staining or odour", "Mould, or food and liquid damage"] }
