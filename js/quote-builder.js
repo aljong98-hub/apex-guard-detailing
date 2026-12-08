@@ -123,8 +123,8 @@
     ],
     problems: [
       { id: "salt",   name: "Heavy salt stains",     desc: "Thick white salt marks on carpets and mats", price: 15, hours: 0.5 },
-      { id: "pet",    inLvl2: true, name: "Pet hair",              desc: "Embedded hair in carpets and seats",    price: 40, hours: 0.75 },
-      { id: "stains", inLvl2: true, name: "Heavy stains or spills", desc: "Coffee, food, kids' mess, set-in marks", price: 40, hours: 0.75 },
+      { id: "pet",    inLvl2: true, name: "Pet hair",              desc: "Embedded hair in carpets and seats",    price: 49, hours: 0.75 },
+      { id: "stains", inLvl2: true, name: "Heavy stains or spills", desc: "Coffee, food, kids' mess, set-in marks", price: 49, hours: 0.75 },
       { id: "trash",  name: "Trash declutter",       desc: "Lots of garbage or loose items to clear out. The car should be ready to detail when we arrive.", price: 15, hours: 0.25 }
     ],
     /* Truck box question: only for these packages on these trucks.
