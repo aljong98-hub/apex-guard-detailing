@@ -39,7 +39,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.6 10.8c1.4 2.8 3.8 5.2 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1-9.4 0-17-7.6-17-17 0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.4 0 .8-.2 1L6.6 10.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
         (506) 878-1635
       </a>
-      <a class="btn btn-primary" href="#contact">Get a Free Quote</a>
+      <a class="btn btn-primary qb-open" href="#contact">Get a Free Quote</a>
     </div>
 
     <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="mobileMenu" aria-label="Open menu">
@@ -79,7 +79,7 @@
         <h1>Guard your vehicle&rsquo;s <span>brilliance.</span></h1>
         <p class="hero-sub">Apex Guard Detailing brings showroom-quality exterior, interior, and paint care straight to your driveway — anywhere in Kent County.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="#contact">Get a Free Quote</a>
+          <a class="btn btn-primary qb-open" href="#contact">Get an Instant Quote</a>
           <a class="btn btn-outline" href="tel:+15068781635">Call (506) 878-1635</a>
         </div>
         <div class="hero-trust">
@@ -219,7 +219,7 @@
             <span class="eyebrow">We Also Detail</span>
             <h3>Side-by-Side (SXS) Detailing</h3>
             <p>Mud, dust, and trail grime don&rsquo;t stand a chance. Full exterior wash, wheel and suspension degreasing, and a complete interior clean for your ATV, UTV, or side-by-side.</p>
-            <span class="service-price">Starting at $179</span>
+            <span class="service-price">Starting at $149</span>
             <a class="btn btn-primary book-cta" href="#book" data-service="Side-by-Side (SXS)">Get a Quote</a>
           </div>
         </article>
@@ -333,6 +333,14 @@
         <span class="eyebrow">Packages</span>
         <h2>Simple, transparent pricing</h2>
         <p>Starting prices below — your final quote depends on vehicle size and condition. Ask us for an exact price when you book.</p>
+      </div>
+
+      <div class="qb-cta" data-animate>
+        <div class="qb-cta-text">
+          <strong>Not sure which package fits your vehicle?</strong>
+          <span>Answer a few quick questions and get an instant estimate &mdash; takes about a minute.</span>
+        </div>
+        <button type="button" class="btn btn-primary qb-open">Build my estimate</button>
       </div>
 
       <div class="pricing-grid">
@@ -479,7 +487,7 @@
           </div>
         </div>
 
-        <p class="ceramic-note">Need a 2-step or heavier paint correction, or have an exotic or specialty vehicle? Those are quoted after inspection &mdash; <a href="#quoteForm" data-quote-service="Ceramic Coating — Custom Quote (exotic / heavier correction)">request a custom quote</a>.</p>
+        <p class="ceramic-note">Heavily swirled paint? <a class="qb-open" href="#contact">Get an instant quote</a> for a 2-step paint correction. Exotic or specialty vehicles are quoted after inspection &mdash; <a href="#quoteForm" data-quote-service="Ceramic Coating — Custom Quote (exotic / heavier correction)">request a custom quote</a>.</p>
       </div>
 
       <div class="price-essential" data-animate>
@@ -567,6 +575,25 @@
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <p class="square-embed-note">You&rsquo;ll pick your exact service and available time on our secure Square booking page &mdash; it opens in a new tab, so this page stays open.</p>
         <a class="btn btn-primary" href="https://app.squareup.com/appointments/book/zzovuba5jjrqq8/LMZZ25E9KXE2E/start" target="_blank" rel="noopener">Continue to Book with Square</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ INSTANT QUOTE BUILDER ============ -->
+  <div class="book-modal qb-modal" id="qbModal" role="dialog" aria-modal="true" aria-labelledby="qbTitle" hidden>
+    <div class="book-modal-backdrop" data-qb-close></div>
+    <div class="book-modal-panel qb-panel">
+      <button type="button" class="book-modal-close" id="qbClose" aria-label="Close quote builder">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <div class="qb-head">
+        <span class="eyebrow" id="qbStepLabel" aria-live="polite">Step 1 of 6</span>
+        <div class="qb-progress" aria-hidden="true"><div class="qb-progress-bar" id="qbBar"></div></div>
+      </div>
+      <div class="qb-body" id="qbBody" tabindex="-1"></div>
+      <div class="qb-nav" id="qbNav">
+        <button type="button" class="btn btn-outline-dark" id="qbBack">Back</button>
+        <button type="button" class="btn btn-primary" id="qbNext">Next</button>
       </div>
     </div>
   </div>
@@ -768,5 +795,6 @@
 </footer>
 
 <script src="js/script.js"></script>
+<script src="js/quote-builder.js"></script>
 </body>
 </html>
