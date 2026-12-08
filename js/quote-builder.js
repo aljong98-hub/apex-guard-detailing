@@ -44,10 +44,14 @@
     services: [
       { id: "signature", cat: "car", type: "detail",  name: "Signature Detail", tag: "Most popular",
         desc: "Full exterior and interior detail.", hours: 3, includes: { ext: true, int: true },
-        prices: { sedan: 219, suv: 239, large: 239 } },
+        /* Rule: Interior Detail + Signature Exterior, less a $29 bundle saving. */
+        prices:  { sedan: 219, suv: 259, threerow: 299, midtruck: 259, fulltruck: 299, minivan: 319 },
+        hoursBy: { sedan: 3,   suv: 4,   threerow: 4.5, midtruck: 4.5, fulltruck: 5,   minivan: 5.5 } },
       { id: "ultimate",  cat: "car", type: "detail",  name: "Ultimate Guard",
         desc: "Adds clay bar, ceramic sealant and full steam cleaning.", hours: 4, includes: { ext: true, int: true },
-        prices: { sedan: 379, suv: 399, large: 399 } },
+        /* Rule: Signature + $160. */
+        prices:  { sedan: 379, suv: 419, threerow: 459, midtruck: 419, fulltruck: 459, minivan: 479 },
+        hoursBy: { sedan: 4,   suv: 5,   threerow: 5.5, midtruck: 5.5, fulltruck: 6,   minivan: 6.5 } },
       /* Interior + exterior prices and durations come straight from the Square catalog. */
       { id: "interior",  cat: "car", type: "detail",  name: "Interior Detail",
         desc: "Vacuum, spot treatment, leather or cloth seats cleaned, every surface and vent.", hours: 2.5, includes: { ext: false, int: true },
@@ -98,11 +102,19 @@
       { id: "short", name: "Within the next 5 years", desc: "Planning to sell or trade it in, or upgrade soon.", recommend: "ceramic5" },
       { id: "long",  name: "Longer than 5 years",     desc: "Keeping it for the long haul.",                       recommend: "ceramic8" }
     ],
+    /* "What does your inside need?" Level 1 is the package price. Level 2 is +$100
+       (+$50 on Ultimate Guard, which already includes shampoo and steam). Level 3 starts at $599. */
     conditions: [
-      /* The $0 tier is deliberately strict so new customers can't use it as a "maintenance" shortcut. */
-      { id: "maintenance", name: "Light dust", desc: "Recently cleaned. Only light dust and a few crumbs, with no stains, pet hair or clutter.", price: 0, hours: 0 },
-      { id: "dirty",       name: "Dirty", desc: "Lived-in: noticeable dirt, crumbs, spills and light stains.", price: 50, hours: 1 },
-      { id: "disaster",    name: "Disaster", desc: "Heavy mess, food or liquid damage, mould or extreme pet hair. We need to see it before we quote.", custom: true }
+      { id: "lvl1", name: "Level 1: Regular detail", price: 0, hours: 0,
+        desc: "For vehicles in average condition. Not a restoration for neglected vehicles.",
+        bullets: ["Thorough vacuum of carpets, seats and mats", "Dash, door panels and vents wiped down", "Cracks and crevices detailed", "Windows and mirrors cleaned"] },
+      { id: "lvl2", name: "Level 2: Deep clean & reset", price: 100, hours: 1.5,
+        priceFor: { ultimate: 50 }, hoursFor: { ultimate: 1 },
+        desc: "For vehicles that haul kids or pets, or have not been detailed in a long time.",
+        bullets: ["Everything in Level 1", "Shampoo and extraction", "Steam cleaning", "Stain removal and spot treatment", "Pet hair removal"] },
+      { id: "disaster", name: "Level 3: Restoration", custom: true, startsAt: 599, time: "6+ hrs",
+        desc: "For neglected vehicles. We need to see it to confirm the price.",
+        bullets: ["Severe pet hair", "Severe staining or odour", "Mould, or food and liquid damage"] }
     ],
     sxsConditions: [
       { id: "light",  name: "Dusty",    desc: "Light trail dust and a quick-rinse level of dirt.", price: 0,  hours: 0 },
@@ -111,8 +123,8 @@
     ],
     problems: [
       { id: "salt",   name: "Salt stains",           desc: "White salt marks on carpets and mats", price: 30, hours: 0.5 },
-      { id: "pet",    name: "Pet hair",              desc: "Embedded hair in carpets and seats",    price: 40, hours: 0.75 },
-      { id: "stains", name: "Heavy stains or spills", desc: "Coffee, food, kids' mess, set-in marks", price: 40, hours: 0.75 },
+      { id: "pet",    inLvl2: true, name: "Pet hair",              desc: "Embedded hair in carpets and seats",    price: 40, hours: 0.75 },
+      { id: "stains", inLvl2: true, name: "Heavy stains or spills", desc: "Coffee, food, kids' mess, set-in marks", price: 40, hours: 0.75 },
       { id: "trash",  name: "Trash declutter",       desc: "Lots of garbage or loose items to clear out. The car should be ready to detail when we arrive.", price: 15, hours: 0.25 }
     ],
     addons: [
@@ -211,11 +223,18 @@
     }
     var cond = byId(conds(), state.condition);
     if (cond) {
-      if (!cond.custom && cond.price) {
-        lines.push({ name: (state.category === "sxs" ? "Condition: " : "Interior condition: ") + cond.name, price: cond.price });
-        total += cond.price;
+      var condPrice = cond.priceFor && cond.priceFor[sv.id] != null ? cond.priceFor[sv.id] : cond.price;
+      if (cond.custom) {
+        // Restoration has its own starting price, in place of the package price
+        if (cond.startsAt) {
+          lines[0] = { name: cond.name + (veh ? " — " + veh.name : ""), price: cond.startsAt };
+          if (sv.includes.ext) lines.splice(1, 0, { name: sv.name + " exterior", price: 0, label: "Quoted with it" });
+        }
+      } else if (condPrice) {
+        lines.push({ name: (state.category === "sxs" ? "Condition: " : "") + cond.name, price: condPrice });
+        total += condPrice;
       }
-      hours += cond.hours || 0;
+      hours += (cond.hoursFor && cond.hoursFor[sv.id] != null ? cond.hoursFor[sv.id] : cond.hours) || 0;
     }
     state.problems.forEach(function (id) {
       var p = byId(CFG.problems, id); if (!p) return;
@@ -228,7 +247,9 @@
     });
     var lo = Math.max(1, Math.round(hours * 2) / 2);
     var timeText = corr && corr.upTo ? "Up to " + lo + " hrs" + (corr.more ? "+" : "") : "About " + lo + "–" + (lo + 1) + " hrs";
-    return { lines: lines, total: total, custom: custom, timeText: timeText, varies: !!(corr && corr.varies) };
+    var startsAt = cond && cond.startsAt ? cond.startsAt : 0;
+    if (startsAt) timeText = cond.time;
+    return { lines: lines, total: total, custom: custom, startsAt: startsAt, timeText: timeText, varies: !!(corr && corr.varies) };
   }
 
   function priceFor(sv, veh) {
@@ -255,7 +276,9 @@
       '<span class="qb-card"><span class="qb-card-top"><strong>' + esc(o.name) + '</strong>' +
       (priceText ? '<em class="qb-price">' + priceText + "</em>" : "") + "</span>" +
       (o.tag ? '<span class="qb-tag">' + esc(o.tag) + "</span>" : "") +
-      '<span class="qb-desc">' + esc(o.desc) + "</span></span></label>";
+      '<span class="qb-desc">' + esc(o.desc) + "</span>" +
+      (o.bullets ? '<span class="qb-bullets">' + o.bullets.map(function (b) { return "<span>" + esc(b) + "</span>"; }).join("") + "</span>" : "") +
+      "</span></label>";
   }
 
   function head(title, sub) {
@@ -314,7 +337,7 @@
     },
     condition: function () {
       var sxs = state.category === "sxs";
-      var h = head(sxs ? "How dirty is it?" : "How's the inside looking?", "Be honest. It helps us quote accurately and avoid surprises.");
+      var h = head(sxs ? "How dirty is it?" : "What does your inside need?", sxs ? "Be honest. It helps us quote accurately and avoid surprises." : "Pick the level that sounds most like your vehicle.");
       h += '<div class="qb-options">';
       conds().forEach(function (c) {
         h += optionHTML("radio", "qb-condition", c, state.condition === c.id,
@@ -325,7 +348,10 @@
     problems: function () {
       var h = head("Any of these?", "Select all that apply. They take extra time and care.");
       h += '<div class="qb-options">';
-      CFG.problems.forEach(function (p) { h += optionHTML("checkbox", "qb-problem", p, state.problems.indexOf(p.id) > -1, "+" + money(p.price)); });
+      CFG.problems.forEach(function (p) {
+        if (p.inLvl2 && state.condition === "lvl2") return;
+        h += optionHTML("checkbox", "qb-problem", p, state.problems.indexOf(p.id) > -1, "+" + money(p.price));
+      });
       return h + '</div><p class="qb-skip">None of these? Just tap Next.</p>';
     },
     addons: function () {
@@ -345,6 +371,7 @@
       if (r.custom) {
         h += head("We need to see it first", "A quick look means an accurate price and no surprises on the day.");
         h += '<div class="qb-callout"><strong>Next step: send us photos.</strong> Text a few photos to <a href="sms:' + CFG.phoneHref + '">' + CFG.phone + '</a>, or just send this request and we\'ll message you to arrange it.</div>';
+        if (r.startsAt) h += '<div class="qb-total"><span class="qb-total-label">Starting at</span><span class="qb-total-amt">' + money(r.startsAt) + '<span>+</span></span><span class="qb-time">' + r.timeText + " on site</span></div>";
         h += '<ul class="qb-lines">';
         r.lines.forEach(function (l) { h += "<li><span>" + esc(l.name) + '</span><strong>' + (l.label || (l.price ? "from " + money(l.price) : "")) + "</strong></li>"; });
         h += "</ul>";
@@ -442,7 +469,11 @@
     } else if (t.name === "qb-service") {
       if (state.service !== t.value) { clearFrom("service"); state.service = t.value; }
     } else if (t.name === "qb-vehicle") state.vehicle = t.value;
-    else if (t.name === "qb-condition") { state.condition = t.value; if (conds().length && byId(conds(), t.value).custom) state.problems = []; }
+    else if (t.name === "qb-condition") {
+      state.condition = t.value;
+      if (byId(conds(), t.value).custom) state.problems = [];
+      else if (t.value === "lvl2") state.problems = state.problems.filter(function (id) { return !byId(CFG.problems, id).inLvl2; });
+    }
     else if (t.name === "qb-problem" || t.name === "qb-addon") {
       var arr = t.name === "qb-problem" ? state.problems : state.addons, i = arr.indexOf(t.value);
       if (t.checked && i === -1) arr.push(t.value); else if (!t.checked && i > -1) arr.splice(i, 1);
@@ -481,7 +512,7 @@
         "Category": cat.name, "Service": sv.name, "Plans to keep vehicle": state.keep ? byId(CFG.keepOptions, state.keep).name : "n/a", "Paint correction": state.correction ? byId(CFG.corrections, state.correction).name : "n/a", "Vehicle": veh.name,
         "Condition": cond ? cond.name : "n/a",
         "Extra problems": names(CFG.problems, state.problems), "Add-ons": names(CFG.addons, state.addons),
-        "Estimated total": r.custom ? "Needs a look first (photos)" : money(r.total) + "+",
+        "Estimated total": r.custom ? (r.startsAt ? "From " + money(r.startsAt) + ". " : "") + "Needs a look first (photos)" : money(r.total) + "+",
         "Estimated time": r.timeText, "Needs inspection first": r.custom ? "YES" : "No",
         "Notes": c.notes || "—"
       };

@@ -1340,6 +1340,9 @@ textarea:focus-visible {
 .qb-card strong { font-family: var(--font-display); font-size: 1.25rem; color: var(--ink); line-height: 1.2; }
 .qb-price { font-style: normal; font-weight: 600; font-size: 0.95rem; color: var(--copper-400); white-space: nowrap; }
 .qb-desc { display: block; color: #4a4e56; font-size: 0.93rem; margin-top: 2px; }
+.qb-bullets { display: block; margin-top: 8px; }
+.qb-bullets span { display: block; position: relative; padding-left: 16px; font-size: 0.9rem; color: #2a2d33; line-height: 1.55; }
+.qb-bullets span::before { content: ""; position: absolute; left: 2px; top: 0.62em; width: 6px; height: 6px; border-radius: 50%; background: var(--copper-500); }
 .qb-tag {
   display: inline-block; margin-top: 4px; padding: 1px 9px; border-radius: 99px;
   background: var(--copper-500); color: var(--ink); font-size: 0.72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
