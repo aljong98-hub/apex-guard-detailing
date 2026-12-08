@@ -111,7 +111,7 @@
       if (e.key === "Escape" && !bookModal.hidden) closeBookModal();
     });
 
-    // Every "Book Now" / "Book Essential" / "Get a Quote" button opens the same
+    // Every "Book Now" / "Check My Eligibility" / "Get a Quote" button opens the same
     // Square booking modal (Square has its own service + time picker built in).
     document.querySelectorAll(".book-trigger, .book-cta").forEach(function (trigger) {
       trigger.addEventListener("click", function (e) {
