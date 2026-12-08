@@ -505,24 +505,25 @@
       }
       var r = calc(), sv = svc(), veh = byId(sizes(), state.vehicle), cond = byId(conds(), state.condition), cat = byId(CFG.categories, state.category);
       var names = function (list, ids) { return ids.map(function (id) { return byId(list, id).name; }).join(", ") || "None"; };
+      // Field names must match the hidden "instant-quote" form in index.html.
       var data = {
-        _subject: "Instant quote request — " + sv.name + " — " + c.name,
-        _template: "table", _captcha: "false", _replyto: c.email, _honey: document.getElementById("qbHoney").value,
-        "Name": c.name, "Phone": c.phone, "Email": c.email, "Town / address": c.town || "—", "Preferred date": c.date || "—",
-        "Category": cat.name, "Service": sv.name, "Plans to keep vehicle": state.keep ? byId(CFG.keepOptions, state.keep).name : "n/a", "Paint correction": state.correction ? byId(CFG.corrections, state.correction).name : "n/a", "Vehicle": veh.name,
-        "Condition": cond ? cond.name : "n/a",
-        "Extra problems": names(CFG.problems, state.problems), "Add-ons": names(CFG.addons, state.addons),
-        "Estimated total": r.custom ? (r.startsAt ? "From " + money(r.startsAt) + ". " : "") + "Needs a look first (photos)" : money(r.total) + "+",
-        "Estimated time": r.timeText, "Needs inspection first": r.custom ? "YES" : "No",
-        "Notes": c.notes || "—"
+        "form-name": "instant-quote", "bot-field": document.getElementById("qbHoney").value,
+        "subject": "Instant quote request - " + sv.name + " - " + c.name,
+        "name": c.name, "phone": c.phone, "email": c.email, "town": c.town || "-", "preferred-date": c.date || "-",
+        "category": cat.name, "service": sv.name,
+        "plans-to-keep": state.keep ? byId(CFG.keepOptions, state.keep).name : "n/a",
+        "paint-correction": state.correction ? byId(CFG.corrections, state.correction).name : "n/a",
+        "vehicle": veh.name, "condition": cond ? cond.name : "n/a",
+        "extra-problems": names(CFG.problems, state.problems), "add-ons": names(CFG.addons, state.addons),
+        "estimated-total": r.custom ? (r.startsAt ? "From " + money(r.startsAt) + ". " : "") + "Needs a look first (photos)" : money(r.total) + "+",
+        "estimated-time": r.timeText, "needs-inspection": r.custom ? "YES" : "No",
+        "notes": c.notes || "-"
       };
       var btn = document.getElementById("qbSubmit"); btn.disabled = true;
       status.textContent = "Sending your request…"; status.removeAttribute("data-state");
-      var url = document.getElementById("quoteForm").action.replace("formsubmit.co/", "formsubmit.co/ajax/");
-      fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(data) })
-        .then(function (res) { return res.json(); })
-        .then(function (result) {
-          if (String(result.success) !== "true") throw new Error("failed");
+      fetch("/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data).toString() })
+        .then(function (res) {
+          if (!res.ok) throw new Error("Form responded with " + res.status);
           body.innerHTML = head("Thanks, " + c.name.split(" ")[0] + "!", "") +
             '<div class="qb-callout">Your request is in. We\'ll get back to you soon with ' + (r.custom ? "next steps for a quick look." : "your confirmed price and available times.") + "</div>" +
             '<p class="qb-alt">Want to lock in a time now? <a href="' + CFG.squareUrl + '" target="_blank" rel="noopener">Book on Square</a></p>' +
@@ -532,7 +533,7 @@
           var t = document.getElementById("qbTitle"); t.setAttribute("tabindex", "-1"); t.focus();
         })
         .catch(function () {
-          status.textContent = "Sorry, something went wrong. Please call " + CFG.phone + " or email " + CFG.email + ".";
+          status.textContent = "Sorry, your request didn't send. Your answers are still here, so please try again, or text us at " + CFG.phone + ".";
           status.setAttribute("data-state", "error"); btn.disabled = false;
         });
     });

@@ -121,7 +121,7 @@
     });
   })();
 
-  /* ---------- Contact form (emails the request via FormSubmit) ---------- */
+  /* ---------- Contact form (sent through Netlify Forms) ---------- */
   var form = document.getElementById("quoteForm");
   var formStatus = document.getElementById("formStatus");
 
@@ -162,23 +162,19 @@
       formStatus.textContent = "Sending your request…";
       formStatus.removeAttribute("data-state");
 
-      var data = {};
-      new FormData(form).forEach(function (value, key) { data[key] = value; });
-
-      fetch(form.action.replace("formsubmit.co/", "formsubmit.co/ajax/"), {
+      fetch("/", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify(data)
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(new FormData(form)).toString()
       })
-        .then(function (res) { return res.json(); })
-        .then(function (result) {
-          if (String(result.success) !== "true") throw new Error("Request failed");
+        .then(function (res) {
+          if (!res.ok) throw new Error("Form responded with " + res.status);
           form.reset();
           formStatus.textContent = "Thanks, " + name.split(" ")[0] + "! Your request was sent. We'll get back to you soon.";
           formStatus.setAttribute("data-state", "success");
         })
         .catch(function () {
-          formStatus.textContent = "Sorry, something went wrong. Please call (506) 878-1635 or email apexguard200@gmail.com.";
+          formStatus.textContent = "Sorry, your request didn't send. Your answers are still here, so please try again, or text us at (506) 878-1635.";
           formStatus.setAttribute("data-state", "error");
         })
         .then(function () {
