@@ -137,7 +137,14 @@
     phone: "(506) 878-1635",
     phoneHref: "+15068781635",
     email: "apexguard200@gmail.com",
-    squareUrl: "https://app.squareup.com/appointments/book/zzovuba5jjrqq8/LMZZ25E9KXE2E/start"
+    /* Booking requests. Mon-Fri 8am-5pm, Saturday 8am-12pm, closed Sunday.
+       Add holidays or days off to closedDates as "YYYY-MM-DD". */
+    closedDates: [],
+    bookAheadDays: 90,
+    slots: [
+      { id: "am", name: "Morning",   desc: "Start from 8 am" },
+      { id: "pm", name: "Afternoon", desc: "Start from 1 pm" }
+    ]
   };
 
   var modal = document.getElementById("qbModal");
@@ -249,7 +256,7 @@
     var timeText = corr && corr.upTo ? "Up to " + lo + " hrs" + (corr.more ? "+" : "") : "About " + lo + "–" + (lo + 1) + " hrs";
     var startsAt = cond && cond.startsAt ? cond.startsAt : 0;
     if (startsAt) timeText = cond.time;
-    return { lines: lines, total: total, custom: custom, startsAt: startsAt, timeText: timeText, varies: !!(corr && corr.varies) };
+    return { lines: lines, total: total, custom: custom, startsAt: startsAt, hours: lo, timeText: timeText, varies: !!(corr && corr.varies) };
   }
 
   function priceFor(sv, veh) {
@@ -272,7 +279,7 @@
   /* ---------- rendering ---------- */
   function optionHTML(type, name, o, checked, priceText) {
     if (!CFG.showPrices) priceText = "";
-    return '<label class="qb-opt"><input type="' + type + '" name="' + name + '" value="' + o.id + '"' + (checked ? " checked" : "") + (o.comingSoon ? " disabled" : "") + '>' +
+    return '<label class="qb-opt"><input type="' + type + '" name="' + name + '" value="' + o.id + '"' + (checked ? " checked" : "") + (o.comingSoon || o.disabled ? " disabled" : "") + '>' +
       '<span class="qb-card"><span class="qb-card-top"><strong>' + esc(o.name) + '</strong>' +
       (priceText ? '<em class="qb-price">' + priceText + "</em>" : "") + "</span>" +
       (o.tag ? '<span class="qb-tag">' + esc(o.tag) + "</span>" : "") +
@@ -383,21 +390,69 @@
         r.lines.forEach(function (l) { h += "<li><span>" + esc(l.name) + "</span><strong>" + (l.label || money(l.price)) + "</strong></li>"; });
         h += "</ul>";
       }
-      h += '<form class="qb-form" id="qbForm" novalidate><h3 class="qb-form-title">Where should we send it?</h3>' +
+      h += '<form class="qb-form" id="qbForm" novalidate><h3 class="qb-form-title">Pick a day <small>(optional)</small></h3>' +
+        '<p class="qb-hours">Mon&ndash;Fri 8 am to 5 pm, Saturday 8 am to noon. We will text you to confirm. Your time is not booked until we do.</p>' +
+        '<div class="field"><label for="qbDate">Date</label><input id="qbDate" type="date" min="' + isoDay(1) + '" max="' + isoDay(CFG.bookAheadDays) + '" value="' + esc(c.date || "") + '"></div>' +
+        '<p class="qb-daynote" id="qbDayNote" role="status"></p>' +
+        '<div class="qb-options qb-slots" id="qbSlots" role="group" aria-label="Time of day"></div>' +
+        '<h3 class="qb-form-title">Your details</h3>' +
         '<div class="qb-fields">' +
         field("qbName", "Full name *", "text", c.name, "name") + field("qbPhone", "Phone *", "tel", c.phone, "tel") +
-        field("qbEmail", "Email *", "email", c.email, "email") + field("qbTown", "Town / address", "text", c.town, "address-level2") +
-        field("qbDate", "Preferred date", "text", c.date, "off", "e.g. next Tuesday") +
+        field("qbEmail", "Email *", "email", c.email, "email") +
+        field("qbStreet", "Street address *", "text", c.street, "address-line1", "House number and street") +
+        field("qbTown", "Town / city *", "text", c.town, "address-level2") +
+        field("qbPostal", "Postal code *", "text", c.postal, "postal-code", "A1A 1A1") +
         "</div>" +
         '<div class="field"><label for="qbNotes">Anything else we should know?</label><textarea id="qbNotes" rows="3" placeholder="Make / model, special concerns…">' + esc(c.notes || "") + "</textarea></div>" +
         '<input type="text" id="qbHoney" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">' +
         '<button type="submit" class="btn btn-primary btn-block" id="qbSubmit">' + (r.custom ? "Request my quote" : "Request this quote") + "</button>" +
         '<p class="qb-status" id="qbStatus" role="status"></p>' +
-        (r.custom ? "" : '<p class="qb-alt">Ready to lock in a time? <a href="' + CFG.squareUrl + '" target="_blank" rel="noopener">Book on Square</a></p>') +
         "</form>";
       return h;
     }
   };
+
+  /* ---------- booking day and time ---------- */
+  function isoDay(offset) {
+    var d = new Date(); d.setDate(d.getDate() + offset);
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function toDate(iso) { var p = iso.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function niceDay(iso) { return toDate(iso).toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", year: "numeric" }); }
+
+  // Which start times work for this day and this job length.
+  function dayCheck(iso, hours) {
+    var none = { am: false, pm: false };
+    if (!iso) return { slots: null, note: "", ok: true };
+    if (iso < isoDay(1) || iso > isoDay(CFG.bookAheadDays)) return { slots: none, note: "Please pick a date from tomorrow up to " + CFG.bookAheadDays + " days ahead.", ok: false };
+    var day = toDate(iso).getDay();
+    if (day === 0) return { slots: none, note: "We are closed on Sundays. Please pick another day.", ok: false };
+    if (CFG.closedDates.indexOf(iso) > -1) return { slots: none, note: "We are closed that day. Please pick another one.", ok: false };
+    if (day === 6) {
+      if (hours > 4) return { slots: none, note: "This job takes longer than our Saturday hours. Please pick a weekday.", ok: false };
+      return { slots: { am: true, pm: false }, note: "Saturdays are mornings only.", ok: true };
+    }
+    if (hours > 9) return { slots: { am: true, pm: false }, note: "This job may run into a second day. We will confirm the schedule with you.", ok: true };
+    if (hours > 4) return { slots: { am: true, pm: false }, note: "A job this size needs a morning start.", ok: true };
+    return { slots: { am: true, pm: true }, note: "", ok: true };
+  }
+
+  function updateSlots() {
+    var r = calc(), date = document.getElementById("qbDate").value, check = dayCheck(date, r.hours);
+    var box = document.getElementById("qbSlots"), note = document.getElementById("qbDayNote");
+    if (!check.slots || !check.slots[state.contact.slot]) state.contact.slot = "";
+    note.textContent = check.note;
+    note.setAttribute("data-state", check.ok ? "" : "error");
+    box.innerHTML = !check.slots || !check.ok ? "" : CFG.slots.map(function (sl) {
+      return optionHTML("radio", "qb-time", { id: sl.id, name: sl.name, desc: sl.desc, disabled: !check.slots[sl.id] }, state.contact.slot === sl.id, "");
+    }).join("");
+    updateSubmitLabel();
+  }
+
+  function updateSubmitLabel() {
+    var r = calc(), booking = !!(document.getElementById("qbDate").value && state.contact.slot);
+    document.getElementById("qbSubmit").textContent = r.custom ? "Request my quote" : booking ? "Request this booking" : "Request this quote";
+  }
 
   function field(id, label, type, val, ac, ph) {
     return '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + type + '" autocomplete="' + ac + '" value="' + esc(val || "") + '"' + (ph ? ' placeholder="' + ph + '"' : "") + "></div>";
@@ -490,26 +545,44 @@
 
   function readContact() {
     var g = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; };
-    state.contact = { name: g("qbName"), phone: g("qbPhone"), email: g("qbEmail"), town: g("qbTown"), date: g("qbDate"), notes: g("qbNotes") };
+    state.contact = { name: g("qbName"), phone: g("qbPhone"), email: g("qbEmail"), street: g("qbStreet"), town: g("qbTown"), postal: g("qbPostal"), date: g("qbDate"), slot: state.contact.slot || "", notes: g("qbNotes") };
   }
 
   function bindForm() {
     var form = document.getElementById("qbForm");
+    form.addEventListener("input", readContact);
+    form.addEventListener("change", function (e) {
+      if (e.target.id === "qbDate") { readContact(); updateSlots(); }
+      else if (e.target.name === "qb-time") { state.contact.slot = e.target.value; updateSubmitLabel(); }
+    });
+    updateSlots();
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       readContact();
       var c = state.contact, status = document.getElementById("qbStatus");
-      if (!c.name || !c.phone || !c.email) {
-        status.textContent = "Please fill in your name, phone and email so we can reach you.";
+      if (!c.name || !c.phone || !c.email || !c.street || !c.town || !c.postal) {
+        status.textContent = "Please fill in your name, phone, email and full address, including your postal code.";
         status.setAttribute("data-state", "error"); return;
       }
+      var postal = c.postal.toUpperCase().replace(/[\s-]/g, "");
+      if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(postal)) {
+        status.textContent = "Please check your postal code. It should look like A1A 1A1.";
+        status.setAttribute("data-state", "error"); return;
+      }
+      var check = dayCheck(c.date, calc().hours);
+      if (c.date && (!check.ok || !c.slot)) {
+        status.textContent = !check.ok ? check.note : "Please choose a time of day, or clear the date.";
+        status.setAttribute("data-state", "error"); return;
+      }
+      var slot = c.date ? byId(CFG.slots, c.slot) : null;
       var r = calc(), sv = svc(), veh = byId(sizes(), state.vehicle), cond = byId(conds(), state.condition), cat = byId(CFG.categories, state.category);
       var names = function (list, ids) { return ids.map(function (id) { return byId(list, id).name; }).join(", ") || "None"; };
       // Field names must match the hidden "instant-quote" form in index.html.
       var data = {
         "form-name": "instant-quote", "bot-field": document.getElementById("qbHoney").value,
-        "subject": "Instant quote request - " + sv.name + " - " + c.name,
-        "name": c.name, "phone": c.phone, "email": c.email, "town": c.town || "-", "preferred-date": c.date || "-",
+        "subject": (slot ? "Booking request - " : "Instant quote request - ") + sv.name + " - " + c.name,
+        "request-type": slot ? "BOOKING (needs your confirmation)" : "Quote only",
+        "name": c.name, "phone": c.phone, "email": c.email, "address": c.street + ", " + c.town + ", " + postal.slice(0, 3) + " " + postal.slice(3), "preferred-date": slot ? niceDay(c.date) : "-", "preferred-time": slot ? slot.name + " (" + slot.desc.toLowerCase() + ")" : "-",
         "category": cat.name, "service": sv.name,
         "plans-to-keep": state.keep ? byId(CFG.keepOptions, state.keep).name : "n/a",
         "paint-correction": state.correction ? byId(CFG.corrections, state.correction).name : "n/a",
@@ -525,8 +598,9 @@
         .then(function (res) {
           if (!res.ok) throw new Error("Form responded with " + res.status);
           body.innerHTML = head("Thanks, " + c.name.split(" ")[0] + "!", "") +
-            '<div class="qb-callout">Your request is in. We\'ll get back to you soon with ' + (r.custom ? "next steps for a quick look." : "your confirmed price and available times.") + "</div>" +
-            '<p class="qb-alt">Want to lock in a time now? <a href="' + CFG.squareUrl + '" target="_blank" rel="noopener">Book on Square</a></p>' +
+            '<div class="qb-callout">' + (slot
+              ? "Your request for <strong>" + esc(niceDay(c.date)) + ", " + slot.name.toLowerCase() + "</strong> is in. <strong>It is not confirmed yet.</strong> We will text you to confirm."
+              : "Your request is in. We'll get back to you soon with " + (r.custom ? "next steps for a quick look." : "your confirmed price and available times.")) + "</div>" +
             '<button type="button" class="btn btn-outline-dark" id="qbDone">Close</button>';
           labelEl.textContent = "Sent"; barEl.style.width = "100%";
           document.getElementById("qbDone").addEventListener("click", close);

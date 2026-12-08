@@ -1399,3 +1399,12 @@ textarea:focus-visible {
 
 .qb-opt input:disabled + .qb-card { opacity: .55; border-style: dashed; cursor: not-allowed; }
 .qb-opt:hover input:disabled + .qb-card { border-color: #c9c9c9; }
+.qb-form-title small { font-size: 0.75em; font-weight: 500; color: #6b6f77; }
+.qb-hours { font-size: 0.9rem; color: #4a4e56; margin-bottom: 12px; }
+.qb-daynote { font-size: 0.9rem; color: #4a4e56; margin: 8px 0; }
+.qb-daynote:empty { margin: 0; }
+.qb-daynote[data-state="error"] { color: #b3261e; }
+.qb-slots { grid-template-columns: 1fr 1fr; margin-bottom: 20px; }
+.qb-slots:empty { display: none; }
+.qb-form input[type="date"] { width: 100%; min-height: 48px; -webkit-appearance: none; appearance: none; }
+.qb-fields .field:has(#qbStreet) { grid-column: 1 / -1; }
