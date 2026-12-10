@@ -151,7 +151,7 @@
         { id: "pet",     name: "Pet hair",                                 desc: "More than a light sprinkle" },
         { id: "dirt",    name: "Sand, mud or heavy dirt",                  desc: "Thick dirt on the floors or lower body" },
         { id: "clutter", name: "Clutter or garbage",                       desc: "Loose items or trash that need clearing out" },
-        { id: "paint",   name: "Heavy bugs, tar or road grime on the paint", desc: "Stuck on, not just a light dusting" },
+        { id: "paint",   name: "Heavy tar or rough, gritty paint",        desc: "Paint still feels rough after a wash" },
         { id: "none",    name: "None of these",                            desc: "It is clean and just needs a refresh" }
       ],
       prices: { sedan: 149, suv: 159, threerow: 169, midtruck: 159, fulltruck: 169, minivan: 179 },
