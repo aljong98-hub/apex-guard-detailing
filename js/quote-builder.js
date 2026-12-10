@@ -149,7 +149,7 @@
       issues: [
         { id: "stains",  name: "Stains or spills",                         desc: "Set-in marks on the seats, carpets or mats" },
         { id: "pet",     name: "Pet hair",                                 desc: "More than a light sprinkle" },
-        { id: "dirt",    name: "Sand, mud or heavy dirt",                  desc: "Thick dirt on the floors or lower body" },
+        { id: "dirt",    name: "Heavy dirt, sand or mud in the carpets",     desc: "Worked into the carpet or cloth mats. Dirty rubber mats are fine" },
         { id: "clutter", name: "Clutter or garbage",                       desc: "Loose items or trash that need clearing out" },
         { id: "paint",   name: "Heavy tar or rough, gritty paint",        desc: "Paint still feels rough after a wash" },
         { id: "none",    name: "None of these",                            desc: "It is clean and just needs a refresh" }
