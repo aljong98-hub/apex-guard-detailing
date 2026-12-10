@@ -48,7 +48,7 @@
         prices:  { sedan: 219, suv: 259, threerow: 299, midtruck: 259, fulltruck: 299, minivan: 319 },
         hoursBy: { sedan: 3,   suv: 4,   threerow: 4.5, midtruck: 4.5, fulltruck: 5,   minivan: 5.5 } },
       { id: "ultimate",  cat: "car", type: "detail",  name: "Ultimate Guard",
-        desc: "Adds clay bar, ceramic sealant and full steam cleaning.", hours: 4, includes: { ext: true, int: true },
+        desc: "Adds clay bar, a 3-month ceramic paint sealant and full steam cleaning.", hours: 4, includes: { ext: true, int: true },
         /* Rule: Signature + $160. */
         prices:  { sedan: 379, suv: 419, threerow: 459, midtruck: 419, fulltruck: 459, minivan: 479 },
         hoursBy: { sedan: 4,   suv: 5,   threerow: 5.5, midtruck: 5.5, fulltruck: 6,   minivan: 6.5 } },
@@ -58,7 +58,7 @@
         prices:  { sedan: 149, suv: 179, threerow: 209, midtruck: 179, fulltruck: 209, minivan: 229 },
         hoursBy: { sedan: 2.5, suv: 3,   threerow: 3.5, midtruck: 3.5, fulltruck: 4,   minivan: 4.5 } },
       { id: "exterior",  cat: "car", type: "detail",  name: "Signature Exterior Detail",
-        desc: "Hand wash, wheel and tire clean, foam-cannon spray wax for a hydrophobic finish.", hours: 1, includes: { ext: true, int: false },
+        desc: "Hand wash, wheel and tire clean, foam-cannon spray protector wax for a hydrophobic finish.", hours: 1, includes: { ext: true, int: false },
         prices:  { sedan: 99,  suv: 109, threerow: 119, midtruck: 109, fulltruck: 119, minivan: 119 },
         hoursBy: { sedan: 1,   suv: 1.5, threerow: 1.5, midtruck: 1.5, fulltruck: 1.5, minivan: 1.5 } },
       { id: "exteriorpremium", cat: "car", type: "detail", name: "Wash, Clay & Seal", tag: "Premium",
@@ -598,7 +598,7 @@
       h += head(why === "first" ? "Start with a Signature or Ultimate Guard detail" : "Express is not the right fit yet", "");
       h += '<div class="qb-callout">' + (why === "issues"
         ? "<strong>Your vehicle needs more than a maintenance detail.</strong> Express is a light refresh, so we recommend a Signature or Ultimate Guard detail to bring it back. After that, you will qualify for Express rates on your next visits."
-        : "<strong>Express is our maintenance program for returning clients.</strong> To qualify, get a Signature or Ultimate Guard detail first. After that, keep your vehicle maintained at Express rates when you rebook within " + CFG.express.days + " days.") + "</div>" +
+        : "<strong>Express is our maintenance program for returning clients.</strong> Because we detail your vehicle first, we know exactly what shape it is in, which keeps maintenance quick and the rate low. To qualify, get a Signature or Ultimate Guard detail first. After that, keep your vehicle maintained at Express rates when you rebook within " + CFG.express.days + " days.") + "</div>" +
         '<button type="button" class="btn btn-primary btn-block" id="qbExQuote">Choose Signature or Ultimate</button>' +
         '<p class="qb-skip"><button type="button" class="qb-edit" id="qbExBack">← Change my answers</button></p>';
       return h;

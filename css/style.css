@@ -811,6 +811,12 @@ textarea:focus-visible {
 }
 .price-features li.price-feature-group:first-child { margin-top: 0; }
 
+/* Ultimate Guard: items Signature does not include are marked with a star */
+.price-features .feature-star, .price-key .feature-star { color: var(--copper-400); }
+.price-features li.ultimate-only { color: var(--ink); font-weight: 600; }
+.price-key { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--space-3); font-size: 0.85rem; font-weight: 600; color: var(--copper-400); }
+.price-key .feature-star { flex-shrink: 0; }
+
 .pricing-disclaimer {
   text-align: center;
   margin-top: var(--space-5);
