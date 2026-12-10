@@ -138,6 +138,24 @@
         { id: "no",  name: "No, leave my box", desc: "We will not touch the inside of the box or anything in it." }
       ]
     },
+    /* Express Detail eligibility ("Check My Eligibility"). Maintenance rate for vehicles that are already clean.
+       allowFirstTime: true = a clean first-time vehicle can still request Express (you confirm by hand).
+                       false = Express is only for vehicles Apex Guard detailed within `days`.
+       prices and hours are by vehicle; Express is always confirmed by hand before booking. */
+    express: {
+      days: 45,
+      allowFirstTime: true,
+      issues: [
+        { id: "stains",  name: "Stains or spills",                         desc: "Set-in marks on the seats, carpets or mats" },
+        { id: "pet",     name: "Pet hair",                                 desc: "More than a light sprinkle" },
+        { id: "dirt",    name: "Sand, mud or heavy dirt",                  desc: "Thick dirt on the floors or lower body" },
+        { id: "clutter", name: "Clutter or garbage",                       desc: "Loose items or trash that need clearing out" },
+        { id: "paint",   name: "Heavy bugs, tar or road grime on the paint", desc: "Stuck on, not just a light dusting" },
+        { id: "none",    name: "None of these",                            desc: "It is clean and just needs a refresh" }
+      ],
+      prices: { sedan: 149, suv: 159, threerow: 169, midtruck: 159, fulltruck: 169, minivan: 179 },
+      hours:  { sedan: 1.5, suv: 2,   threerow: 2.5, midtruck: 2.5, fulltruck: 2.5, minivan: 3 }
+    },
     /* Fleet quote ("Get a Fleet Quote"). No prices are shown: fleets are quoted by hand. */
     fleet: {
       min: 2,
@@ -161,7 +179,10 @@
       { id: "childseat",  name: "Child seat cleaning",              desc: "Vacuumed and spot-cleaned, crumbs and spills removed.", price: 29, hours: 0.5, needsInterior: true },
       { id: "headlights", name: "Headlight restoration",            desc: "Clears cloudy, yellowed headlights.",  price: 99,  hours: 1 },
       { id: "engine",     name: "Engine bay detail",                desc: "Degreased, cleaned and dressed.",      price: 49,  hours: 0.5 },
-      { id: "saltrinse",  name: "Undercarriage salt rinse",         desc: "Flushes road salt from the underbody.", price: 29,  hours: 0.25 }
+      { id: "saltrinse",  name: "Undercarriage salt rinse",         desc: "Flushes road salt from the underbody.", price: 29,  hours: 0.25 },
+      /* Only offered with a ceramic coating package (onlyCeramic), cheaper than booking them on their own. */
+      { id: "glasscoat",  name: "Window ceramic coating",           desc: "Water beads and rolls off all your windows, so rain and winter slush clear away.", price: 99, hours: 1, onlyCeramic: true },
+      { id: "wheelcoat",  name: "Wheel face ceramic coating",       desc: "Coats the face of all four wheels so brake dust and road grime wash off easily. Wheel barrels not included.", price: 99, hours: 1, onlyCeramic: true }
     ],
     phone: "(506) 878-1635",
     phoneHref: "+15068781635",
@@ -188,9 +209,9 @@
 
   var state, stepIndex, lastFocus;
 
-  function reset(fleet) {
-    state = { fleet: !!fleet, count: "", vehicles: [], category: null, type: null, correction: null, keep: null, service: null, vehicle: null, box: null, condition: null, problems: [], addons: [], contact: {} };
-    if (fleet) state.category = "car";
+  function reset(mode) {
+    state = { fleet: mode === "fleet", express: mode === "express", exLast: null, exIssues: [], count: "", vehicles: [], category: null, type: null, correction: null, keep: null, service: null, vehicle: null, box: null, condition: null, problems: [], addons: [], contact: {} };
+    if (mode === "fleet") state.category = "car";
     stepIndex = 0;
   }
 
@@ -233,6 +254,7 @@
   function validCount() { return /^\d+$/.test(state.count) && +state.count >= CFG.fleet.min; }
 
   function steps() {
+    if (state.express) return ["exlast", "exissues", "exvehicle", "exresult"];
     if (state.fleet) return fleetSteps();
     var s = ["category"];
     if (state.category === "sxs") {
@@ -377,6 +399,31 @@
   }
 
   var renderers = {
+    exlast: function () {
+      var h = head("Has Apex Guard detailed your vehicle recently?", "Express is our maintenance rate for vehicles we have already detailed.");
+      h += '<div class="qb-options">';
+      [{ id: "yes", name: "Yes, within the last " + CFG.express.days + " days", desc: "A Signature or Ultimate Guard detail with us" },
+       { id: "no",  name: "No", desc: "It is my first time, or it has been longer" }].forEach(function (o) {
+        h += optionHTML("radio", "qb-exlast", o, state.exLast === o.id, "");
+      });
+      return h + "</div>";
+    },
+    exissues: function () {
+      var h = head("Does your vehicle have any of these?", "Express is a light refresh. Select everything that applies.");
+      h += '<div class="qb-options">';
+      CFG.express.issues.forEach(function (o) { h += optionHTML("checkbox", "qb-exissue", o, state.exIssues.indexOf(o.id) > -1, ""); });
+      return h + '</div><p class="qb-skip">Be honest. It helps us pick the right detail so you get the result you are looking for.</p>';
+    },
+    exvehicle: function () {
+      var h = head("What are you driving?", "Express rates depend on the size of your vehicle.");
+      h += '<div class="qb-options">';
+      CFG.vehicles.forEach(function (v) {
+        if (v.custom) return;
+        h += optionHTML("radio", "qb-exvehicle", v, state.vehicle === v.id, money(CFG.express.prices[v.id]));
+      });
+      return h + "</div>";
+    },
+    exresult: function () { return expressResult(); },
     count: function () {
       return head("How many vehicles?", "Tell us the size of your fleet. The more vehicles, the more you save per vehicle.") +
         '<div class="field"><label for="qbCount">Number of vehicles</label><input id="qbCount" name="qb-count" type="number" inputmode="numeric" min="' + CFG.fleet.min + '" step="1" value="' + esc(state.count) + '"></div>' +
@@ -485,6 +532,7 @@
       CFG.addons.forEach(function (a) {
         if (a.needsPaintWork && !(sv.includes.ext && sv.type !== "ceramic")) return; // polish only with a non-ceramic exterior service
         if (a.needsInterior && !sv.includes.int) return;
+        if (a.onlyCeramic && sv.type !== "ceramic") return; // only with a ceramic coating package
         var veh = byId(CFG.vehicles, state.vehicle);
         var ap = a.byTier && veh && !veh.custom ? CFG[a.byTier][veh.tier] : a.price;
         h += optionHTML("checkbox", "qb-addon", a, state.addons.indexOf(a.id) > -1, (a.byTier && !(veh && !veh.custom) ? "from " : "+") + money(ap));
@@ -532,6 +580,84 @@
       return h;
     }
   };
+
+  /* ---------- Express eligibility ---------- */
+  function expressVerdict() {
+    var problems = state.exIssues.filter(function (id) { return id !== "none"; });
+    if (problems.length) return "issues";
+    if (state.exLast === "no" && !CFG.express.allowFirstTime) return "first";
+    return "";
+  }
+
+  function expressResult() {
+    var why = expressVerdict(), h = "";
+    if (why) {
+      h += head("Express is not the right fit yet", "");
+      h += '<div class="qb-callout">' + (why === "issues"
+        ? "<strong>Your vehicle needs more than a maintenance detail.</strong> Express is a light refresh, so we recommend a Signature Detail to bring it back. After that, you will qualify for Express rates on your next visits."
+        : "<strong>Express is for returning clients.</strong> Start with a Signature or Ultimate Guard detail, then keep it up at Express rates when you rebook within " + CFG.express.days + " days.") + "</div>" +
+        '<button type="button" class="btn btn-primary btn-block" id="qbExQuote">Build my estimate</button>' +
+        '<p class="qb-skip"><button type="button" class="qb-edit" id="qbExBack">← Change my answers</button></p>';
+      return h;
+    }
+    var c = state.contact, veh = byId(CFG.vehicles, state.vehicle), hrs = Math.max(1, Math.round(CFG.express.hours[veh.id] * 2) / 2);
+    h += head("You may qualify for Express", "We confirm your eligibility before we book.");
+    h += '<div class="qb-callout qb-note"><strong>Almost there.</strong> Send your request and we will confirm your Express eligibility and text you a time. If your vehicle needs more, we will recommend a Signature Detail instead.</div>';
+    h += '<div class="qb-total"><span class="qb-total-label">Express rate</span><span class="qb-total-amt">' + money(CFG.express.prices[veh.id]) + '<span>+</span></span><span class="qb-time">About ' + hrs + "–" + (hrs + 1) + " hrs on site</span></div>";
+    h += '<ul class="qb-lines"><li><span>Vehicle</span><strong>' + esc(veh.name) + '</strong></li><li><span>Detailed by us recently</span><strong>' + (state.exLast === "yes" ? "Yes" : "No") + "</strong></li></ul>";
+    h += '<form class="qb-form" id="qbForm" novalidate><h3 class="qb-form-title">Your details</h3>' +
+      '<div class="qb-fields">' +
+      field("qbName", "Full name *", "text", c.name, "name") + field("qbPhone", "Phone *", "tel", c.phone, "tel") +
+      field("qbEmail", "Email *", "email", c.email, "email") +
+      field("qbStreet", "Street address *", "text", c.street, "address-line1", "House number and street") +
+      field("qbTown", "Town / city *", "text", c.town, "address-level2") +
+      field("qbPostal", "Postal code *", "text", c.postal, "postal-code", "A1A 1A1") +
+      '<div class="field"><label for="qbDate">Preferred date (optional)</label><input id="qbDate" type="date" min="' + isoDay(1) + '" max="' + isoDay(CFG.bookAheadDays) + '" value="' + esc(c.date || "") + '"></div>' +
+      "</div>" +
+      '<div class="field"><label for="qbNotes">Anything else we should know?</label><textarea id="qbNotes" rows="3" placeholder="When did we last detail your vehicle? Any other details…">' + esc(c.notes || "") + "</textarea></div>" +
+      '<input type="text" id="qbHoney" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">' +
+      '<button type="submit" class="btn btn-primary btn-block" id="qbSubmit">Request Express Detail</button>' +
+      '<p class="qb-status" id="qbStatus" role="status"></p>' +
+      "</form>";
+    return h;
+  }
+
+  function bindExpress() {
+    var quote = document.getElementById("qbExQuote");
+    if (quote) {
+      quote.addEventListener("click", function () { reset("quote"); render(true); });
+      document.getElementById("qbExBack").addEventListener("click", function () { stepIndex = 1; render(true); });
+      return;
+    }
+    var form = document.getElementById("qbForm");
+    form.addEventListener("input", readContact);
+    form.addEventListener("change", readContact);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      readContact();
+      var c = state.contact;
+      if (!c.name || !c.phone || !c.email || !c.street || !c.town || !c.postal) {
+        return showError("Please fill in your name, phone, email and full address, including your postal code.");
+      }
+      var postal = cleanPostal(c.postal);
+      if (!postal) return showError("Please check your postal code. It should look like A1A 1A1.");
+      if (c.date) { var check = dayCheck(c.date, 1); if (!check.ok) return showError(check.note); }
+      var veh = byId(CFG.vehicles, state.vehicle), hrs = Math.max(1, Math.round(CFG.express.hours[veh.id] * 2) / 2);
+      // Field names must match the hidden "instant-quote" form in index.html.
+      send({
+        "form-name": "instant-quote", "bot-field": document.getElementById("qbHoney").value,
+        "subject": "Express request - " + c.name,
+        "request-type": "EXPRESS request (confirm eligibility)",
+        "name": c.name, "phone": c.phone, "email": c.email, "address": c.street + ", " + c.town + ", " + postal,
+        "preferred-date": c.date ? niceDay(c.date) : "-",
+        "category": "Express Detail (maintenance)", "service": "Express Detail", "vehicle": veh.name,
+        "recent-detail": state.exLast === "yes" ? "Yes, within " + CFG.express.days + " days" : "No (first time or longer ago)",
+        "condition": "No issues reported",
+        "estimated-total": money(CFG.express.prices[veh.id]) + "+ (Express rate, if eligible)", "estimated-time": "About " + hrs + "–" + (hrs + 1) + " hrs",
+        "notes": c.notes || "-"
+      }, c, "Your Express request is in. We will confirm your eligibility and text you a time.");
+    });
+  }
 
   /* ---------- fleet request ---------- */
   function names(list, ids) { return ids.map(function (id) { return byId(list, id).name; }).join(", ") || "None"; }
@@ -692,6 +818,9 @@
   }
 
   function canAdvance(step) {
+    if (step === "exlast") return !!state.exLast;
+    if (step === "exissues") return state.exIssues.length > 0;
+    if (step === "exvehicle") return !!state.vehicle;
     if (step === "count") return validCount();
     if (step === "fleet") return state.vehicles.length > 0;
     if (step === "category") return !!state.category;
@@ -714,12 +843,13 @@
     barEl.style.width = ((stepIndex + 1) / list.length * 100) + "%";
     btnBack.hidden = stepIndex === 0;
     btnNext.disabled = !canAdvance(step);
-    nav.style.display = step === "estimate" ? "none" : "";
-    if (step === "estimate") document.getElementById("qbRunning").hidden = true;
+    nav.style.display = step === "estimate" || step === "exresult" ? "none" : "";
+    if (step === "estimate" || step === "exresult") document.getElementById("qbRunning").hidden = true;
     else updateRunning();
     body.scrollTop = 0;
     if (focusTitle) { var t = document.getElementById("qbTitle"); if (t) { t.setAttribute("tabindex", "-1"); t.focus({ preventScroll: true }); } }
     if (step === "estimate") { if (state.fleet) bindFleetForm(); else bindForm(); showBack(); }
+    else if (step === "exresult") { bindExpress(); if (document.getElementById("qbForm")) showBack(); }
   }
 
   // On the estimate step the nav is hidden, so add an inline back link.
@@ -763,6 +893,14 @@
       if (state.service !== t.value) { clearFrom("service"); state.service = t.value; }
     } else if (t.name === "qb-vehicle") state.vehicle = t.value;
     else if (t.name === "qb-box") state.box = t.value;
+    else if (t.name === "qb-exlast") state.exLast = t.value;
+    else if (t.name === "qb-exvehicle") state.vehicle = t.value;
+    else if (t.name === "qb-exissue") {
+      // "None of these" cannot be combined with the others
+      var rest = state.exIssues.filter(function (id) { return id !== t.value && id !== "none"; });
+      state.exIssues = !t.checked ? rest : t.value === "none" ? ["none"] : rest.concat(t.value);
+      body.querySelectorAll('input[name="qb-exissue"]').forEach(function (box) { box.checked = state.exIssues.indexOf(box.value) > -1; });
+    }
     else if (t.name === "qb-count") state.count = t.value.trim();
     else if (t.name === "qb-fleetvehicle") {
       var at = state.vehicles.indexOf(t.value);
@@ -848,9 +986,9 @@
   }
 
   /* ---------- open / close ---------- */
-  function open(fleet) {
+  function open(mode) {
     lastFocus = document.activeElement;
-    reset(fleet);
+    reset(mode);
     modal.hidden = false; document.body.style.overflow = "hidden";
     render(true);
   }
@@ -859,10 +997,13 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
   document.querySelectorAll(".qb-open").forEach(function (el) {
-    el.addEventListener("click", function (e) { e.preventDefault(); open(false); });
+    el.addEventListener("click", function (e) { e.preventDefault(); open("quote"); });
   });
   document.querySelectorAll(".qb-fleet-open").forEach(function (el) {
-    el.addEventListener("click", function (e) { e.preventDefault(); open(true); });
+    el.addEventListener("click", function (e) { e.preventDefault(); open("fleet"); });
+  });
+  document.querySelectorAll(".qb-express-open").forEach(function (el) {
+    el.addEventListener("click", function (e) { e.preventDefault(); open("express"); });
   });
   btnClose.addEventListener("click", close);
   modal.querySelectorAll("[data-qb-close]").forEach(function (el) { el.addEventListener("click", close); });
