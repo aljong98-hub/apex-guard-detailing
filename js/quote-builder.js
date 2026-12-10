@@ -605,7 +605,7 @@
     }
     var c = state.contact, veh = byId(CFG.vehicles, state.vehicle), hrs = Math.max(1, Math.round(CFG.express.hours[veh.id] * 2) / 2);
     h += head("You may qualify for Express", "We confirm your eligibility before we book.");
-    h += '<div class="qb-callout qb-note"><strong>Almost there.</strong> Send your request and we will confirm your Express eligibility and text you a time. If your vehicle needs more, we will recommend a Signature Detail instead.</div>';
+    h += '<div class="qb-callout qb-note"><strong>Almost there.</strong> Send your request and we will confirm your Express eligibility and text you a time. If your vehicle needs a lot more, we will recommend a Signature Detail instead. Small extras beyond Express are added at our regular add-on prices, and we check in with you first.</div>';
     h += '<div class="qb-total"><span class="qb-total-label">Express rate</span><span class="qb-total-amt">' + money(CFG.express.prices[veh.id]) + '<span>+</span></span><span class="qb-time">About ' + hrs + "–" + (hrs + 1) + " hrs on site</span></div>";
     h += '<ul class="qb-lines"><li><span>Vehicle</span><strong>' + esc(veh.name) + '</strong></li><li><span>Detailed by us recently</span><strong>' + (state.exLast === "yes" ? "Yes" : "No") + "</strong></li></ul>";
     h += '<form class="qb-form" id="qbForm" novalidate><h3 class="qb-form-title">Your details</h3>' +
