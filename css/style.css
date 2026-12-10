@@ -1303,6 +1303,43 @@ textarea:focus-visible {
   color: #16191f;
 }
 
+/* ---------- Loyalty card ---------- */
+.loyalty { background: #fff; }
+.loyalty .section-header h2 { margin-bottom: var(--space-3); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.loyalty-stamps {
+  list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
+  margin: 0 auto var(--space-6); padding: 0; max-width: 760px;
+}
+.loyalty-stamp {
+  width: 84px; height: 84px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(199, 154, 95, 0.16); border: 2px dashed var(--copper-500); color: var(--copper-400);
+}
+.loyalty-reward {
+  width: auto; min-width: 150px; height: 84px; border-radius: 42px; padding: 0 26px;
+  flex-direction: column; background: var(--ink); border: 2px solid var(--ink); color: #fff;
+}
+.loyalty-reward span { font-family: var(--font-display); font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; color: #d4ab6c; }
+.loyalty-reward strong { font-family: var(--font-display); font-size: 1.35rem; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; line-height: 1.1; }
+.loyalty-points {
+  list-style: none; display: grid; gap: var(--space-3); margin: 0 auto var(--space-5); padding: 0; max-width: 980px;
+}
+.loyalty-points li { background: var(--navy-900); border-radius: var(--radius-lg); padding: var(--space-4); }
+.loyalty-points strong { display: block; font-family: var(--font-display); font-size: 1.3rem; color: var(--ink); margin-bottom: 4px; }
+.loyalty-points span { color: var(--text-muted-on-light); font-size: 0.95rem; }
+.loyalty-rules { max-width: 860px; margin: 0 auto; border: 1px solid var(--navy-500); border-radius: var(--radius-lg); background: #fff; }
+.loyalty-rules summary {
+  cursor: pointer; padding: var(--space-3) var(--space-4); font-family: var(--font-display); font-weight: 700;
+  font-size: 1.15rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); list-style: none;
+}
+.loyalty-rules summary::-webkit-details-marker { display: none; }
+.loyalty-rules summary::after { content: "+"; float: right; color: var(--copper-400); font-size: 1.4rem; line-height: 1; }
+.loyalty-rules[open] summary::after { content: "\2212"; }
+.loyalty-rules ol { margin: 0; padding: 0 var(--space-4) var(--space-4) calc(var(--space-4) + 22px); color: var(--steel-400); font-size: 0.93rem; line-height: 1.55; display: grid; gap: 10px; }
+.loyalty-rules ol strong { color: var(--ink); }
+@media (min-width: 800px) { .loyalty-points { grid-template-columns: repeat(3, 1fr); } }
+
 /* ---- Fleet: black to match About / Before & After ---- */
 .fleet { background: #0b0b0c; }
 .fleet h2, .fleet h3 { color: #fff; }
