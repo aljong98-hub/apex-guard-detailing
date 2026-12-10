@@ -139,12 +139,13 @@
       ]
     },
     /* Express Detail eligibility ("Check My Eligibility"). Maintenance rate for vehicles that are already clean.
-       allowFirstTime: true = a clean first-time vehicle can still request Express (you confirm by hand).
-                       false = Express is only for vehicles Apex Guard detailed within `days`.
+       allowFirstTime: false = Express is only for vehicles Apex Guard detailed within `days`; anyone who answers
+                       "No" goes straight to choosing a Signature or Ultimate Guard detail.
+                       true = a clean first-time vehicle can still request Express (you confirm by hand).
        prices and hours are by vehicle; Express is always confirmed by hand before booking. */
     express: {
       days: 45,
-      allowFirstTime: true,
+      allowFirstTime: false,
       issues: [
         { id: "stains",  name: "Stains or spills",                         desc: "Set-in marks on the seats, carpets or mats" },
         { id: "pet",     name: "Pet hair",                                 desc: "More than a light sprinkle" },
@@ -254,7 +255,10 @@
   function validCount() { return /^\d+$/.test(state.count) && +state.count >= CFG.fleet.min; }
 
   function steps() {
-    if (state.express) return ["exlast", "exissues", "exvehicle", "exresult"];
+    if (state.express) {
+      if (state.exLast === "no" && !CFG.express.allowFirstTime) return ["exlast", "exresult"];
+      return ["exlast", "exissues", "exvehicle", "exresult"];
+    }
     if (state.fleet) return fleetSteps();
     var s = ["category"];
     if (state.category === "sxs") {
@@ -583,20 +587,19 @@
 
   /* ---------- Express eligibility ---------- */
   function expressVerdict() {
-    var problems = state.exIssues.filter(function (id) { return id !== "none"; });
-    if (problems.length) return "issues";
     if (state.exLast === "no" && !CFG.express.allowFirstTime) return "first";
-    return "";
+    var problems = state.exIssues.filter(function (id) { return id !== "none"; });
+    return problems.length ? "issues" : "";
   }
 
   function expressResult() {
     var why = expressVerdict(), h = "";
     if (why) {
-      h += head("Express is not the right fit yet", "");
+      h += head(why === "first" ? "Start with a Signature or Ultimate Guard detail" : "Express is not the right fit yet", "");
       h += '<div class="qb-callout">' + (why === "issues"
-        ? "<strong>Your vehicle needs more than a maintenance detail.</strong> Express is a light refresh, so we recommend a Signature Detail to bring it back. After that, you will qualify for Express rates on your next visits."
-        : "<strong>Express is for returning clients.</strong> Start with a Signature or Ultimate Guard detail, then keep it up at Express rates when you rebook within " + CFG.express.days + " days.") + "</div>" +
-        '<button type="button" class="btn btn-primary btn-block" id="qbExQuote">Build my estimate</button>' +
+        ? "<strong>Your vehicle needs more than a maintenance detail.</strong> Express is a light refresh, so we recommend a Signature or Ultimate Guard detail to bring it back. After that, you will qualify for Express rates on your next visits."
+        : "<strong>Express is our maintenance program for returning clients.</strong> To qualify, get a Signature or Ultimate Guard detail first. After that, keep your vehicle maintained at Express rates when you rebook within " + CFG.express.days + " days.") + "</div>" +
+        '<button type="button" class="btn btn-primary btn-block" id="qbExQuote">Choose Signature or Ultimate</button>' +
         '<p class="qb-skip"><button type="button" class="qb-edit" id="qbExBack">← Change my answers</button></p>';
       return h;
     }
@@ -625,8 +628,9 @@
   function bindExpress() {
     var quote = document.getElementById("qbExQuote");
     if (quote) {
-      quote.addEventListener("click", function () { reset("quote"); render(true); });
-      document.getElementById("qbExBack").addEventListener("click", function () { stepIndex = 1; render(true); });
+      // Straight to the Signature / Ultimate Guard choice
+      quote.addEventListener("click", function () { reset("quote"); state.category = "car"; state.type = "full"; stepIndex = 2; render(true); });
+      document.getElementById("qbExBack").addEventListener("click", function () { stepIndex = expressVerdict() === "first" ? 0 : 1; render(true); });
       return;
     }
     var form = document.getElementById("qbForm");
